@@ -79,6 +79,10 @@
             <span class="nav-icon">&#128202;</span>
             <span>Pencapaian 2025 vs 2026</span>
           </button>
+          <button class="nav-btn" data-tab="trafik" onclick="switchTab('trafik')">
+            <span class="nav-icon">&#128200;</span>
+            <span>Trafik Transaksi</span>
+          </button>
           <button class="nav-btn" data-tab="penjualan" onclick="switchTab('penjualan')">
             <span class="nav-icon">&#128179;</span>
             <span>Penjualan</span>
@@ -314,6 +318,37 @@
           </div>
 
           <!-- TAB 2: PENJUALAN -->
+          <div id="tab-trafik" class="hidden">
+            <div class="card filter-card">
+              <div class="filter-grid">
+                <div class="field"><label for="tTahun">Tahun</label>
+                  <select id="tTahun" onchange="renderTrafik()"><option>2026</option><option>2025</option></select></div>
+                <div class="field"><label for="tBulan">Bulan</label>
+                  <select id="tBulan" onchange="renderTrafik()">
+                    <option value="">Semua Bulan (Jan – Des)</option>
+                    <option value="01">Januari</option>
+                    <option value="02">Februari</option>
+                    <option value="03">Maret</option>
+                    <option value="04">April</option>
+                    <option value="05">Mei</option>
+                    <option value="06">Juni</option>
+                    <option value="07">Juli</option>
+                    <option value="08">Agustus</option>
+                    <option value="09">September</option>
+                    <option value="10">Oktober</option>
+                    <option value="11">November</option>
+                    <option value="12">Desember</option>
+                  </select></div>
+                <div class="field"><label for="tCabang">Cabang</label>
+                  <select id="tCabang" onchange="renderTrafik()"><option value="">Semua Cabang</option></select></div>
+              </div>
+              <div class="filter-footer"><span id="tSummary"></span></div>
+            </div>
+            <div class="t-grid"><div class="card t-card"><h3 id="tcHariTitle">Rata-rata Transaksi &amp; Omzet per Hari</h3><div class="t-chart"><canvas id="tcHari"></canvas></div></div><div class="card t-card"><h3 id="tcPorsiTitle">Porsi Transaksi per Hari</h3><div class="t-chart"><canvas id="tcPorsi"></canvas></div></div><div class="card t-card"><h3 id="tcMingguTitle">Rata-rata Transaksi per Minggu</h3><div class="t-chart"><canvas id="tcMinggu"></canvas></div></div><div class="card t-card"><h3 id="tcTrenTitle">Tren Transaksi</h3><div class="t-chart"><canvas id="tcTren"></canvas></div></div></div>
+            <div class="card t-card"><h3>Trafik per Hari</h3><div class="t-scroll"><table id="tHari" class="t-table"></table></div></div>
+            <div class="card t-card"><h3>Rata-rata Transaksi per Minggu &amp; Hari</h3><div class="t-scroll"><table id="tHeat" class="t-table"></table></div></div>
+          </div>
+
           <div id="tab-penjualan" class="hidden">
             <div class="card filter-card">
               <div class="filter-grid">
@@ -691,5 +726,6 @@
     <script src="config.js"></script>
     <script src="api.js"></script>
     <script src="app.js"></script>
+    <script src="trafik.js"></script>
   </body>
 </html>
