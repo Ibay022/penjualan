@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dashboard Penjualan Petshop 2025 vs 2026</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+    <link rel="stylesheet" href="style.css" />
+    <link rel="icon" href="assets/logo-mark.png" />
+  </head>
+  <body>
+    <!-- ===== HALAMAN LOGIN ===== -->
+    <div id="loginView" class="login-wrap">
+      <div class="login-card">
+        <img class="login-logo" src="assets/logo.png" alt="Laras Satwa Graha Raya" />
+        <h1>Login Dashboard</h1>
+        <p class="sub">Masuk untuk melihat data penjualan petshop 2025 vs 2026.</p>
+
+        <div id="loginError" class="login-error hidden"></div>
+
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="field field-mb">
+            <label for="loginUsername">Username</label>
+            <input
+              type="text"
+              id="loginUsername"
+              placeholder="Masukkan username"
+              autocomplete="username"
+              required
+            />
+          </div>
+          <div class="field field-mb">
+            <label for="loginPassword">Password</label>
+            <div class="pwd-wrap">
+              <input
+                type="password"
+                id="loginPassword"
+                placeholder="Masukkan password"
+                autocomplete="current-password"
+                required
+              />
+              <button type="button" class="pwd-toggle" onclick="togglePwd('loginPassword', this)">
+                Lihat
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">Masuk</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- ===== APLIKASI UTAMA ===== -->
+    <div id="appView" class="app-shell hidden">
+      <div class="sidebar-backdrop" onclick="closeMobileSidebar()"></div>
+
+      <!-- SIDEBAR KIRI -->
+      <aside class="sidebar">
+        <div class="sidebar-brand">
+          <div class="sidebar-brand-left">
+            <img class="brand-logo" src="assets/logo-mark.png" alt="" />
+            <div style="min-width: 0">
+              <div class="brand-text">Laras Satwa</div>
+              <div class="brand-sub">Penjualan 2025 – 2026</div>
+            </div>
+          </div>
+          <button
+            class="icon-btn"
+            onclick="toggleSidebar()"
+            title="Sembunyikan menu"
+            style="width: 30px; height: 30px; font-size: 14px"
+          >
+            &#10005;
+          </button>
+        </div>
+
+        <nav class="sidebar-nav">
+          <div class="nav-section">Analitik</div>
+          <button class="nav-btn active" data-tab="yoy" onclick="switchTab('yoy')">
+            <span class="nav-icon">&#128202;</span>
+            <span>Pencapaian 2025 vs 2026</span>
+          </button>
+          <button class="nav-btn" data-tab="penjualan" onclick="switchTab('penjualan')">
+            <span class="nav-icon">&#128179;</span>
+            <span>Penjualan</span>
+          </button>
+          <button class="nav-btn" data-tab="barang" onclick="switchTab('barang')">
+            <span class="nav-icon">&#128230;</span>
+            <span>Barang Terjual</span>
+          </button>
+
+          <div id="adminNavSection" class="nav-section hidden">Administrasi</div>
+          <button id="navUsersBtn" class="nav-btn hidden" data-tab="users" onclick="switchTab('users')">
+            <span class="nav-icon">&#128101;</span>
+            <span>Kelola User</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="user-chip">
+            <div class="avatar" id="userAvatar">A</div>
+            <div class="user-info">
+              <div class="user-name" id="userDisplayName">Admin</div>
+              <div class="user-role" id="userDisplayRole">Admin</div>
+            </div>
+          </div>
+          <div class="sidebar-actions">
+            <button class="btn btn-sm" onclick="loadData()" title="Muat ulang data">Refresh</button>
+            <button class="btn btn-danger btn-sm" onclick="handleLogout()">Logout</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- KONTEN KANAN -->
+      <main class="main-area">
+        <div class="container">
+          <div class="topbar">
+            <div class="topbar-left">
+              <button class="icon-btn" onclick="toggleSidebar()" title="Tampilkan / sembunyikan menu">
+                &#9776;
+              </button>
+              <div class="brand">
+                <h1 id="pageTitle">Dashboard Penjualan Petshop</h1>
+                <p id="metaInfo">Memuat data dari Google Sheets...</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="loadingBox" class="state-box">
+            <div class="spinner"></div>
+            <div style="font-weight: 600; margin-bottom: 4px">Mengambil data 2025 &amp; 2026...</div>
+            <div style="font-size: 12px; color: #6b7280">Biasanya cuma 2–4 detik.</div>
+          </div>
+
+          <div id="errorBox" class="state-box hidden">
+            <div style="font-weight: 700; color: #dc2626; margin-bottom: 6px">Gagal memuat data</div>
+            <div id="errorMsg" style="font-size: 13px; color: #374151; margin-bottom: 14px"></div>
+            <button class="btn btn-primary" onclick="loadData()">Coba Lagi</button>
+          </div>
+
+          <!-- TAB 1: YOY PENCAPAIAN -->
+          <div id="tab-yoy" class="hidden">
+            <div id="yoyNotice" class="notice hidden"></div>
+
+            <div class="card filter-card">
+              <div class="filter-grid">
+                <div class="field">
+                  <label for="yCabang">Cabang</label>
+                  <select id="yCabang">
+                    <option value="">Semua Cabang</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="yBulan">Filter Bulan</label>
+                  <select id="yBulan">
+                    <option value="">Semua Bulan (Jan – Des)</option>
+                    <option value="01">Januari</option>
+                    <option value="02">Februari</option>
+                    <option value="03">Maret</option>
+                    <option value="04">April</option>
+                    <option value="05">Mei</option>
+                    <option value="06">Juni</option>
+                    <option value="07">Juli</option>
+                    <option value="08">Agustus</option>
+                    <option value="09">September</option>
+                    <option value="10">Oktober</option>
+                    <option value="11">November</option>
+                    <option value="12">Desember</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="yTargetPct">Target Kenaikan dari 2025 (%)</label>
+                  <input type="number" id="yTargetPct" value="0" step="1" min="-50" max="500" />
+                </div>
+              </div>
+              <div class="filter-footer">
+                <span>Target 0% artinya menyamai pencapaian omzet tahun 2025.</span>
+                <button class="btn" onclick="resetYoyFilter()">Reset Filter</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">
+                  <span>Omzet 2026 vs Target</span><span id="yOmzetBadge" class="badge badge-info">0%</span>
+                </div>
+                <div class="kpi-value" id="yOmzet26">Rp 0</div>
+                <div class="kpi-sub" id="yOmzetSub">2025: Rp 0</div>
+                <div class="progress-bar">
+                  <div class="progress-fill" id="yOmzetBar" style="width: 0%"></div>
+                </div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">
+                  <span>Transaksi 2026 vs 2025</span><span id="yTrxBadge" class="badge badge-info">0%</span>
+                </div>
+                <div class="kpi-value" id="yTrx26">0</div>
+                <div class="kpi-sub" id="yTrxSub">2025: 0 trx</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">
+                  <span>AOV (Rata-rata / Trx)</span><span id="yAovBadge" class="badge badge-info">0%</span>
+                </div>
+                <div class="kpi-value" id="yAov26">Rp 0</div>
+                <div class="kpi-sub" id="yAovSub">2025: Rp 0</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">
+                  <span>Laba Barang (Setahun)</span><span id="yLabaBadge" class="badge badge-info">0%</span>
+                </div>
+                <div class="kpi-value" id="yLaba26">Rp 0</div>
+                <div class="kpi-sub" id="yLabaSub">2025: Rp 0</div>
+              </div>
+            </div>
+
+            <div class="charts-row">
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Pencapaian Omzet 2026</h3>
+                    <div class="chart-subtitle" id="yDonutSub">Terhadap target omzet 2025</div>
+                  </div>
+                </div>
+                <div class="donut-center-wrap">
+                  <canvas id="chartYoyDonut"></canvas>
+                  <div class="donut-center-label">
+                    <div class="donut-center-pct" id="yDonutCenterPct">0%</div>
+                    <div class="donut-center-sub" id="yDonutCenterSub">Tercapai</div>
+                  </div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Cara Bayar</h3>
+                    <div class="chart-subtitle">Bandingkan proporsi metode bayar</div>
+                  </div>
+                  <div class="mini-toggle">
+                    <button id="btnYoyBayar26" class="active" onclick="setYoyBayarYear('2026')">2026</button>
+                    <button id="btnYoyBayar25" onclick="setYoyBayarYear('2025')">2025</button>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chartYoyBayarDonut"></canvas></div>
+              </div>
+            </div>
+
+            <div class="card chart-full">
+              <div class="chart-header">
+                <div>
+                  <h3 class="chart-title">Perbandingan Omzet Bulanan: 2025 vs 2026</h3>
+                  <div class="chart-subtitle">Batang abu menunjukkan realisasi 2025 sebagai pembanding</div>
+                </div>
+              </div>
+              <div class="chart-wrap tall"><canvas id="chartYoyMonthly"></canvas></div>
+            </div>
+
+            <div class="card" style="margin-bottom: 16px">
+              <div class="table-header">
+                <h3 class="chart-title" style="margin: 0">Tabel Pencapaian Bulanan (Jan – Des)</h3>
+                <span class="chart-subtitle" id="yMonthTargetInfo">Target = 2025 + 0%</span>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Bulan</th>
+                      <th class="num">Omzet 2025</th>
+                      <th class="num">Target 2026</th>
+                      <th class="num">Omzet 2026</th>
+                      <th class="num">Selisih vs Target</th>
+                      <th class="num">Pencapaian</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="yMonthTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="table-header">
+                <h3 class="chart-title" style="margin: 0">
+                  Perbandingan Kategori Barang (Total 2025 vs 2026)
+                </h3>
+                <span class="chart-subtitle"
+                  >Berdasarkan sheet "Barang terjual" &amp; "Barang terjual 2025"</span
+                >
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Kategori</th>
+                      <th class="num">Qty 2025</th>
+                      <th class="num">Qty 2026</th>
+                      <th class="num">Jual 2025</th>
+                      <th class="num">Jual 2026</th>
+                      <th class="num">Laba 2025</th>
+                      <th class="num">Laba 2026</th>
+                      <th class="num">Growth Jual</th>
+                    </tr>
+                  </thead>
+                  <tbody id="yKatTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 2: PENJUALAN -->
+          <div id="tab-penjualan" class="hidden">
+            <div class="card filter-card">
+              <div class="filter-grid">
+                <div class="field">
+                  <label for="fTahun">Tahun Data</label
+                  ><select id="fTahun">
+                    <option value="2026">2026</option>
+                    <option value="2025">2025</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fStart">Tanggal Mulai</label><input type="date" id="fStart" />
+                </div>
+                <div class="field">
+                  <label for="fEnd">Tanggal Akhir</label><input type="date" id="fEnd" />
+                </div>
+                <div class="field">
+                  <label for="fBulan">Bulan Cepat</label
+                  ><select id="fBulan">
+                    <option value="">Semua Bulan</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fCabang">Cabang</label
+                  ><select id="fCabang">
+                    <option value="">Semua Cabang</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fBayar">Cara Bayar</label
+                  ><select id="fBayar">
+                    <option value="">Semua Cara Bayar</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fStatus">Status</label
+                  ><select id="fStatus">
+                    <option value="">Semua Status</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fUser">Kasir / User</label
+                  ><select id="fUser">
+                    <option value="">Semua User</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="fSearchP">Cari Faktur / Pelanggan</label
+                  ><input type="text" id="fSearchP" placeholder="Ketik no. faktur / nama..." />
+                </div>
+              </div>
+              <div class="filter-footer">
+                <span id="pFilterInfo">Menampilkan 0 transaksi</span>
+                <button class="btn" onclick="resetPenjualanFilter()">Reset Filter</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">Total Omzet</div>
+                <div class="kpi-value" id="kpiOmzet">Rp 0</div>
+                <div class="kpi-sub" id="kpiBayarSub">Total terbayar: Rp 0</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Jumlah Transaksi</div>
+                <div class="kpi-value" id="kpiTrx">0</div>
+                <div class="kpi-sub" id="kpiTrxSub">Rata-rata per hari: -</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Rata-rata / Transaksi</div>
+                <div class="kpi-value" id="kpiAov">Rp 0</div>
+                <div class="kpi-sub">Average Order Value (AOV)</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Total Sisa / Piutang</div>
+                <div class="kpi-value" id="kpiSisa">Rp 0</div>
+                <div class="kpi-sub" id="kpiSisaSub">Transaksi bersisa: 0</div>
+              </div>
+            </div>
+
+            <div class="charts-row">
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Cara Bayar</h3>
+                    <div class="chart-subtitle">Proporsi berdasarkan filter aktif</div>
+                  </div>
+                  <div class="mini-toggle">
+                    <button id="btnBayarOmzet" class="active" onclick="setBayarMode('omzet')">Omzet</button>
+                    <button id="btnBayarCount" onclick="setBayarMode('count')">Trx</button>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chartDonutBayar"></canvas></div>
+              </div>
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Kasir / User</h3>
+                    <div class="chart-subtitle">Kontribusi omzet per kasir</div>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chartDonutUser"></canvas></div>
+              </div>
+            </div>
+
+            <div class="card chart-full">
+              <div class="chart-header">
+                <div>
+                  <h3 class="chart-title" id="trendTitle">Tren Omzet Bulanan</h3>
+                  <div class="chart-subtitle">
+                    Otomatis beralih ke harian jika rentang filter &le; 35 hari
+                  </div>
+                </div>
+              </div>
+              <div class="chart-wrap"><canvas id="chartTrend"></canvas></div>
+            </div>
+
+            <div class="card">
+              <div class="table-header">
+                <h3 class="chart-title" style="margin: 0">Detail Transaksi Penjualan</h3>
+                <span class="chart-subtitle" id="pTableCount">0 baris</span>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Tanggal</th>
+                      <th>No. Faktur</th>
+                      <th>Cabang</th>
+                      <th>Pelanggan</th>
+                      <th>Cara Bayar</th>
+                      <th class="num">Total</th>
+                      <th class="num">Bayar</th>
+                      <th class="num">Sisa</th>
+                      <th>Status</th>
+                      <th>User</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pTableBody"></tbody>
+                </table>
+              </div>
+              <div class="pagination">
+                <span id="pPageInfo">Halaman 1 / 1</span>
+                <div class="pagination-btns">
+                  <button class="btn" id="pPrev" onclick="changePenjualanPage(-1)">Sebelumnya</button>
+                  <button class="btn" id="pNext" onclick="changePenjualanPage(1)">Berikutnya</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 3: BARANG TERJUAL -->
+          <div id="tab-barang" class="hidden">
+            <div class="card filter-card">
+              <div class="filter-grid">
+                <div class="field">
+                  <label for="bTahun">Tahun Data</label
+                  ><select id="bTahun">
+                    <option value="2026">2026</option>
+                    <option value="2025">2025</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="bKategori">Kategori</label
+                  ><select id="bKategori">
+                    <option value="">Semua Kategori</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="bSatuan">Satuan</label
+                  ><select id="bSatuan">
+                    <option value="">Semua Satuan</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="bSort">Urutkan Berdasarkan</label>
+                  <select id="bSort">
+                    <option value="total">Total Jual Tertinggi</option>
+                    <option value="qty">Qty Terjual Tertinggi</option>
+                    <option value="laba">Laba Tertinggi</option>
+                    <option value="margin">Margin % Tertinggi</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="bSearch">Cari Nama Barang / Barcode</label
+                  ><input type="text" id="bSearch" placeholder="Ketik nama / barcode..." />
+                </div>
+              </div>
+              <div class="filter-footer">
+                <span id="bFilterInfo">Menampilkan 0 produk</span>
+                <button class="btn" onclick="resetBarangFilter()">Reset Filter</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">Total Qty Terjual</div>
+                <div class="kpi-value" id="bKpiQty">0</div>
+                <div class="kpi-sub" id="bKpiSku">0 jenis barang</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Total Penjualan Barang</div>
+                <div class="kpi-value" id="bKpiJual">Rp 0</div>
+                <div class="kpi-sub">Total sebelum potongan faktur</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Total HPP</div>
+                <div class="kpi-value" id="bKpiHpp">Rp 0</div>
+                <div class="kpi-sub">Harga Pokok Penjualan</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Total Laba</div>
+                <div class="kpi-value" id="bKpiLaba">Rp 0</div>
+                <div class="kpi-sub" id="bKpiMargin">Margin rata-rata: 0%</div>
+              </div>
+            </div>
+
+            <div class="charts-row">
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Total Jual per Kategori</h3>
+                    <div class="chart-subtitle">Top 7 kategori + Lainnya</div>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chartDonutKatJual"></canvas></div>
+              </div>
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Laba per Kategori</h3>
+                    <div class="chart-subtitle">Top 7 kategori + Lainnya</div>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chartDonutKatLaba"></canvas></div>
+              </div>
+            </div>
+
+            <div class="card chart-full">
+              <div class="chart-header">
+                <div>
+                  <h3 class="chart-title">Top 10 Barang Terlaris</h3>
+                  <div class="chart-subtitle">Sesuai filter tahun, kategori, satuan &amp; pencarian</div>
+                </div>
+                <div class="mini-toggle">
+                  <button id="btnTopTotal" class="active" onclick="setTopMode('total')">Total Jual</button>
+                  <button id="btnTopQty" onclick="setTopMode('qty')">Qty</button>
+                  <button id="btnTopLaba" onclick="setTopMode('laba')">Laba</button>
+                </div>
+              </div>
+              <div class="chart-wrap tall"><canvas id="chartTopBarang"></canvas></div>
+            </div>
+
+            <div class="card">
+              <div class="table-header">
+                <h3 class="chart-title" style="margin: 0">Detail Barang Terjual</h3>
+                <span class="chart-subtitle" id="bTableCount">0 baris</span>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>No</th>
+                      <th>Barcode</th>
+                      <th>Nama Barang</th>
+                      <th>Kategori</th>
+                      <th>Satuan</th>
+                      <th class="num">Qty</th>
+                      <th class="num">Total Jual</th>
+                      <th class="num">HPP</th>
+                      <th class="num">Laba</th>
+                      <th class="num">Margin %</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bTableBody"></tbody>
+                </table>
+              </div>
+              <div class="pagination">
+                <span id="bPageInfo">Halaman 1 / 1</span>
+                <div class="pagination-btns">
+                  <button class="btn" id="bPrev" onclick="changeBarangPage(-1)">Sebelumnya</button>
+                  <button class="btn" id="bNext" onclick="changeBarangPage(1)">Berikutnya</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: KELOLA USER (KHUSUS ADMIN) -->
+          <div id="tab-users" class="hidden">
+            <div class="card">
+              <div class="table-header">
+                <div>
+                  <h3 class="chart-title" style="margin: 0">Kelola User Dashboard</h3>
+                  <div class="chart-subtitle">
+                    Tambah, ubah hak akses, reset password, atau nonaktifkan akun pengguna
+                  </div>
+                </div>
+                <button class="btn btn-primary" onclick="openUserModal()">+ Tambah User</button>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Username</th>
+                      <th>Nama Lengkap</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Dibuat</th>
+                      <th>Login Terakhir</th>
+                      <th style="text-align: right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody id="uTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- ===== MODAL TAMBAH / EDIT USER ===== -->
+    <div id="userModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 id="userModalTitle">Tambah User</h3>
+          <button
+            class="icon-btn"
+            onclick="closeUserModal()"
+            style="width: 30px; height: 30px; font-size: 13px"
+          >
+            &#10005;
+          </button>
+        </div>
+        <div id="userModalError" class="login-error hidden"></div>
+        <form id="userForm" onsubmit="saveUserForm(event)">
+          <div class="field field-mb">
+            <label for="uUsername">Username</label>
+            <input type="text" id="uUsername" placeholder="tanpa spasi, min 3 karakter" required />
+          </div>
+          <div class="field field-mb">
+            <label for="uNama">Nama Lengkap</label>
+            <input type="text" id="uNama" placeholder="Nama lengkap pengguna" required />
+          </div>
+          <div class="field field-mb">
+            <label for="uPassword" id="uPwdLabel">Password</label>
+            <input type="password" id="uPassword" placeholder="Minimal 6 karakter" />
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <div class="field">
+              <label for="uRole">Role</label>
+              <select id="uRole">
+                <option value="Viewer">Viewer (Lihat Dashboard)</option>
+                <option value="Admin">Admin (Kelola User)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="uStatus">Status</label>
+              <select id="uStatus">
+                <option value="Aktif">Aktif</option>
+                <option value="Nonaktif">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn" onclick="closeUserModal()">Batal</button>
+            <button type="submit" id="uSaveBtn" class="btn btn-primary">Simpan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="config.js"></script>
+    <script src="api.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
