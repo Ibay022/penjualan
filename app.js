@@ -213,7 +213,7 @@ function bindEvents() {
 function loadData() {
   document.getElementById("loadingBox").classList.remove("hidden");
   document.getElementById("errorBox").classList.add("hidden");
-  ["yoy", "penjualan", "barang", "users"].forEach((t) =>
+  ["yoy", "trafik", "penjualan", "barang", "users"].forEach((t) =>
     document.getElementById("tab-" + t).classList.add("hidden"),
   );
 
@@ -261,6 +261,7 @@ function onDataLoaded(res) {
   renderYoy();
   applyPenjualanFilter();
   applyBarangFilter();
+  renderTrafik();
   if (activeTab === "users") loadUsers();
 }
 
@@ -272,7 +273,7 @@ function switchTab(tab) {
     document.getElementById("loadingBox").classList.contains("hidden") &&
     document.getElementById("errorBox").classList.contains("hidden")
   ) {
-    ["yoy", "penjualan", "barang", "users"].forEach((t) =>
+    ["yoy", "trafik", "penjualan", "barang", "users"].forEach((t) =>
       document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab),
     );
     if (tab === "users") loadUsers();
