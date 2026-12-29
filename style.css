@@ -756,3 +756,13 @@ tbody tr:hover {
 .nav-btn.active {
   box-shadow: inset 3px 0 0 #b50404;
 }
+
+.t-card { margin-top: 16px; padding: 16px; }
+.t-scroll { overflow-x: auto; }
+.t-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+.t-table th, .t-table td { padding: 10px; border-bottom: 1px solid #e5e7eb; text-align: left; white-space: nowrap; }
+.t-table .num { text-align: right; }
+.t-bar { display: flex; align-items: center; gap: 8px; min-width: 180px; }
+.t-bar i { display: block; height: 10px; border-radius: 4px; background: #243c82; }
+.t-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 0 16px; }
+.t-chart { position: relative; height: 280px; margin-top: 10px; }
