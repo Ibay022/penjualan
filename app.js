@@ -29,6 +29,7 @@ let minDate = "",
 let bayarMode = "omzet",
   topMode = "total",
   yoyBayarYear = "2026";
+let compareMode = "target";
 let charts = {};
 let activeTab = "yoy";
 
@@ -457,8 +458,12 @@ function renderYoy() {
   const sum26 = p26.reduce((s, r) => s + r[5], 0);
   const sum25 = p25.reduce((s, r) => s + r[5], 0);
   const target = targetBulanan * (bulan ? 1 : 12);
-  const achPct = target > 0 ? (sum26 / target) * 100 : 0;
-  const diffOmzet = sum26 - target;
+  const vs2025 = compareMode === "2025";
+  const base = vs2025 ? sum25 : target;
+  const achPct = base > 0 ? (sum26 / base) * 100 : 0;
+  const diffOmzet = sum26 - base;
+  document.querySelectorAll("[data-cmp]").forEach((b) => b.classList.toggle("active", b.dataset.cmp === compareMode));
+  document.getElementById("yOmzetLabel").textContent = vs2025 ? "Omzet 2026 vs 2025" : "Omzet 2026 vs Target";
 
   const trx26 = p26.length,
     trx25 = p25.length;
@@ -475,7 +480,7 @@ function renderYoy() {
   document.getElementById("yOmzet26").textContent = formatRp(sum26);
   document.getElementById("yOmzetSub").textContent = `Target: ${formatRp(target)} | 2025: ${formatRp(sum25)}`;
   const omzetBadge = document.getElementById("yOmzetBadge");
-  omzetBadge.textContent = target > 0 ? `${achPct.toFixed(1)}%` : "-";
+  omzetBadge.textContent = base > 0 ? `${achPct.toFixed(1)}%` : "-";
   omzetBadge.className =
     "badge " + (achPct >= 100 ? "badge-success" : achPct >= 85 ? "badge-warning" : "badge-danger");
   const bar = document.getElementById("yOmzetBar");
@@ -498,11 +503,10 @@ function renderYoy() {
 
   document.getElementById("yMonthTargetInfo").textContent =
     `Target = ${formatRp(targetBulanan)} per bulan`;
-  document.getElementById("yDonutSub").textContent = bulan
-    ? `Bulan ${MONTH_NAMES[Number(bulan) - 1]} — Target ${formatRp(target)}`
-    : `Total Tahun — Target ${formatRp(target)}`;
+  const periode = bulan ? `Bulan ${MONTH_NAMES[Number(bulan) - 1]}` : "Total Tahun";
+  document.getElementById("yDonutSub").textContent = `${periode} — ${vs2025 ? "Omzet 2025" : "Target"} ${formatRp(base)}`;
 
-  renderYoyAchievementDonut(sum26, target, achPct, diffOmzet);
+  renderYoyAchievementDonut(sum26, base, achPct, diffOmzet);
 
   const bayarMap = {};
   (yoyBayarYear === "2026" ? p26 : p25).forEach((r) => {
@@ -532,7 +536,8 @@ function renderYoy() {
 function renderYoyAchievementDonut(actual, target, pct, diff) {
   destroyChart("chartYoyDonut");
   const isOver = target > 0 && actual >= target;
-  const labels = isOver ? ["Target Tercapai", "Surplus"] : ["Tercapai", "Sisa Target"];
+  const nama = compareMode === "2025" ? "Omzet 2025" : "Target";
+  const labels = isOver ? [`${nama} Tercapai`, "Surplus"] : ["Tercapai", `Sisa ${nama}`];
   const values = isOver
     ? [target, Math.max(0, actual - target)]
     : [target > 0 ? Math.min(actual, target) : actual, target > 0 ? Math.max(0, target - actual) : 0];
@@ -544,7 +549,7 @@ function renderYoyAchievementDonut(actual, target, pct, diff) {
     ? `+${formatRpShort(diff)}`
     : target > 0
       ? `Kurang ${formatRpShort(Math.abs(diff))}`
-      : "Belum ada target";
+      : "Belum ada data pembanding";
 
   charts["chartYoyDonut"] = new Chart(document.getElementById("chartYoyDonut").getContext("2d"), {
     type: "doughnut",
@@ -595,21 +600,28 @@ function renderYoyMonthlyChart(m25, m26) {
     },
   });
 }
+function setCompareMode(mode) {
+  compareMode = mode;
+  renderYoy();
+}
 function renderYoyMonthlyTable(m25, m26, targetBulanan, selectedBulan) {
+  const vs2025 = compareMode === "2025";
+  document.getElementById("ySelisihHead").textContent = vs2025 ? "Selisih vs 2025" : "Selisih vs Target";
   document.getElementById("yMonthTableBody").innerHTML = MONTH_NAMES.map((name, i) => {
     const mm = String(i + 1).padStart(2, "0");
     const v25 = m25[i],
       v26 = m26[i],
       tgt = targetBulanan,
-      diff = v26 - tgt,
-      pct = tgt > 0 ? (v26 / tgt) * 100 : 0;
+      base = vs2025 ? v25 : tgt,
+      diff = v26 - base,
+      pct = base > 0 ? (v26 / base) * 100 : 0;
     const badge =
-      tgt === 0
+      base === 0
         ? '<span class="badge badge-info">-</span>'
         : pct >= 100
           ? '<span class="badge badge-success">Tercapai</span>'
           : '<span class="badge badge-warning">Belum</span>';
-    return `<tr style="${selectedBulan === mm ? "background:#eef1f9;font-weight:600;" : ""}"><td><strong>${name}</strong></td><td class="num">${formatRp(v25)}</td><td class="num">${formatRp(tgt)}</td><td class="num">${formatRp(v26)}</td><td class="num" style="color:${diff >= 0 ? "#059669" : "#dc2626"};font-weight:600;">${diff >= 0 ? "+" : ""}${formatRp(diff)}</td><td class="num">${tgt > 0 ? pct.toFixed(1) + "%" : "-"}</td><td>${badge}</td></tr>`;
+    return `<tr style="${selectedBulan === mm ? "background:#eef1f9;font-weight:600;" : ""}"><td><strong>${name}</strong></td><td class="num">${formatRp(v25)}</td><td class="num">${formatRp(tgt)}</td><td class="num">${formatRp(v26)}</td><td class="num" style="color:${diff >= 0 ? "#059669" : "#dc2626"};font-weight:600;">${diff >= 0 ? "+" : ""}${formatRp(diff)}</td><td class="num">${base > 0 ? pct.toFixed(1) + "%" : "-"}</td><td>${badge}</td></tr>`;
   }).join("");
 }
 function renderYoyKategoriTable(b25, b26) {
