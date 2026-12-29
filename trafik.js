@@ -108,11 +108,12 @@ function renderTrafik() {
     options: { scales: { y: { beginAtZero: true }, y1: { beginAtZero: true, position: "right", grid: { drawOnChartArea: false } } } },
   });
 
+  const totalOmzet = days.reduce((s, d) => s + d.omzet, 0) || 1;
   draw("tcPorsi", {
     type: "doughnut",
     data: {
-      labels: days.map((d) => `${d.nama} (${f((d.total / rows.length) * 100)}%)`),
-      datasets: [{ data: days.map((d) => d.total), backgroundColor: ["#243c82", "#4b63a8", "#8fa0cf", "#d97706", "#059669", "#b50404", "#e06666"] }],
+      labels: days.map((d) => `${d.nama} (${f((d.omzet / totalOmzet) * 100)}%)`),
+      datasets: [{ label: "Rata-rata omzet / hari (Rp)", data: days.map((d) => Math.round(d.omzet)), backgroundColor: ["#243c82", "#4b63a8", "#8fa0cf", "#d97706", "#059669", "#b50404", "#e06666"] }],
     },
     options: { plugins: { legend: { position: "right" } } },
   });
