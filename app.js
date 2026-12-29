@@ -159,7 +159,7 @@ function handleApiError(err) {
 // ===== EVENTS & DATA LOAD =====
 function bindEvents() {
   ["yCabang", "yBulan"].forEach((id) => document.getElementById(id).addEventListener("change", renderYoy));
-  document.getElementById("yTargetPct").addEventListener("input", renderYoy);
+  document.getElementById("yTargetBulanan").addEventListener("input", renderYoy);
 
   document.getElementById("fTahun").addEventListener("change", () => {
     initPenjualanDropdowns();
@@ -425,6 +425,9 @@ function showToast(msg) {
 }
 
 // ===== TAB 1: YOY =====
+// Ubah angka ini kalau target bulanan berubah
+const TARGET_BULANAN = 108263400;
+
 function initYoyDropdowns() {
   const cabangSet = new Set();
   (allData["2026"].penjualan || []).forEach((r) => cabangSet.add(r[0]));
@@ -434,7 +437,7 @@ function initYoyDropdowns() {
 function resetYoyFilter() {
   document.getElementById("yCabang").value = "";
   document.getElementById("yBulan").value = "";
-  document.getElementById("yTargetPct").value = 0;
+  document.getElementById("yTargetBulanan").value = TARGET_BULANAN;
   renderYoy();
 }
 function setYoyBayarYear(yr) {
@@ -446,15 +449,14 @@ function setYoyBayarYear(yr) {
 function renderYoy() {
   const cabang = document.getElementById("yCabang").value;
   const bulan = document.getElementById("yBulan").value;
-  const targetPct = Number(document.getElementById("yTargetPct").value) || 0;
-  const mult = 1 + targetPct / 100;
+  const targetBulanan = Number(document.getElementById("yTargetBulanan").value) || 0;
   const filterFn = (r) => (!cabang || r[0] === cabang) && (!bulan || (r[2] && r[2].slice(5, 7) === bulan));
 
   const p26 = (allData["2026"].penjualan || []).filter(filterFn);
   const p25 = (allData["2025"].penjualan || []).filter(filterFn);
   const sum26 = p26.reduce((s, r) => s + r[5], 0);
   const sum25 = p25.reduce((s, r) => s + r[5], 0);
-  const target = sum25 * mult;
+  const target = targetBulanan * (bulan ? 1 : 12);
   const achPct = target > 0 ? (sum26 / target) * 100 : 0;
   const diffOmzet = sum26 - target;
 
@@ -495,7 +497,7 @@ function renderYoy() {
   setDeltaBadge("yLabaBadge", laba25 > 0 ? ((laba26 - laba25) / laba25) * 100 : 0, laba25 > 0);
 
   document.getElementById("yMonthTargetInfo").textContent =
-    `Target = Omzet 2025 ${targetPct >= 0 ? "+" : ""}${targetPct}%`;
+    `Target = ${formatRp(targetBulanan)} per bulan`;
   document.getElementById("yDonutSub").textContent = bulan
     ? `Bulan ${MONTH_NAMES[Number(bulan) - 1]} — Target ${formatRp(target)}`
     : `Total Tahun — Target ${formatRp(target)}`;
@@ -524,7 +526,7 @@ function renderYoy() {
     }
   });
   renderYoyMonthlyChart(m25, m26);
-  renderYoyMonthlyTable(m25, m26, mult, bulan);
+  renderYoyMonthlyTable(m25, m26, targetBulanan, bulan);
   renderYoyKategoriTable(b25, b26);
 }
 function renderYoyAchievementDonut(actual, target, pct, diff) {
@@ -593,12 +595,12 @@ function renderYoyMonthlyChart(m25, m26) {
     },
   });
 }
-function renderYoyMonthlyTable(m25, m26, mult, selectedBulan) {
+function renderYoyMonthlyTable(m25, m26, targetBulanan, selectedBulan) {
   document.getElementById("yMonthTableBody").innerHTML = MONTH_NAMES.map((name, i) => {
     const mm = String(i + 1).padStart(2, "0");
     const v25 = m25[i],
       v26 = m26[i],
-      tgt = v25 * mult,
+      tgt = targetBulanan,
       diff = v26 - tgt,
       pct = tgt > 0 ? (v26 / tgt) * 100 : 0;
     const badge =
