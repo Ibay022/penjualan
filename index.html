@@ -6,13 +6,13 @@
     <title>Dashboard Penjualan Petshop 2025 vs 2026</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <link rel="stylesheet" href="style.css" />
-    <link rel="icon" href="assets/logo_laras_group_1699843117.png" />
+    <link rel="icon" href="assets/logo-mark.png" />
   </head>
   <body>
     <!-- ===== HALAMAN LOGIN ===== -->
     <div id="loginView" class="login-wrap">
       <div class="login-card">
-        <img class="login-logo" src="assets/logo_laras_group_1699843117.png" alt="Laras Satwa Graha Raya" />
+        <img class="login-logo" src="assets/logo.png" alt="Laras Satwa Graha Raya" />
         <h1>Login Dashboard</h1>
         <p class="sub">Masuk untuk melihat data penjualan petshop 2025 vs 2026.</p>
 
@@ -57,7 +57,7 @@
       <aside class="sidebar">
         <div class="sidebar-brand">
           <div class="sidebar-brand-left">
-            <img class="brand-logo" src="assets/logo_laras_group_1699843117.png" alt="" />
+            <img class="brand-logo" src="assets/logo-mark.png" alt="" />
             <div style="min-width: 0">
               <div class="brand-text">Laras Satwa</div>
               <div class="brand-sub">Penjualan 2025 – 2026</div>
@@ -82,6 +82,10 @@
           <button class="nav-btn" data-tab="trafik" onclick="switchTab('trafik')">
             <span class="nav-icon">&#128200;</span>
             <span>Trafik Transaksi</span>
+          </button>
+          <button class="nav-btn" data-tab="klinik" onclick="switchTab('klinik'); openKlinik()">
+            <span class="nav-icon">&#129658;</span>
+            <span>Klinik</span>
           </button>
           <button class="nav-btn" data-tab="penjualan" onclick="switchTab('penjualan')">
             <span class="nav-icon">&#128179;</span>
@@ -318,6 +322,33 @@
           </div>
 
           <!-- TAB 2: PENJUALAN -->
+          <div id="tab-klinik" class="hidden">
+            <div class="card filter-card">
+              <div class="filter-grid"><div class="field"><label for="kBulan">Bulan</label>
+                <select id="kBulan" onchange="klinikData && renderKlinik()">
+                    <option value="">Semua Bulan (Jan – Des)</option>
+                    <option value="01">Januari</option>
+                    <option value="02">Februari</option>
+                    <option value="03">Maret</option>
+                    <option value="04">April</option>
+                    <option value="05">Mei</option>
+                    <option value="06">Juni</option>
+                    <option value="07">Juli</option>
+                    <option value="08">Agustus</option>
+                    <option value="09">September</option>
+                    <option value="10">Oktober</option>
+                    <option value="11">November</option>
+                    <option value="12">Desember</option>
+                  </select></div></div>
+              <div class="filter-footer"><span id="kInfo"></span></div>
+            </div>
+            <div class="card t-card"><div class="t-scroll"><table id="kRingkas" class="t-table"></table></div></div>
+            <div class="card t-card"><h3>Omzet Klinik per Bulan: 2025 vs 2026</h3><div class="t-chart"><canvas id="kcBulan"></canvas></div></div>
+            <div class="t-grid"><div class="card t-card"><h3>Omzet per Kategori 2026</h3><div class="t-chart"><canvas id="kcKat26"></canvas></div></div><div class="card t-card"><h3>Omzet per Kategori 2025</h3><div class="t-chart"><canvas id="kcKat25"></canvas></div></div><div class="card t-card"><h3>Omzet per Dokter 2026</h3><div class="t-chart"><canvas id="kcDokter"></canvas></div></div><div class="card t-card"><h3>Status Pembayaran 2026</h3><div class="t-chart"><canvas id="kcBayar"></canvas></div></div></div>
+            <div class="card t-card"><div class="t-scroll"><table id="kKategori" class="t-table"></table></div></div>
+            <div class="card t-card"><div class="t-scroll"><table id="kItem" class="t-table"></table></div></div>
+          </div>
+
           <div id="tab-trafik" class="hidden">
             <div class="card filter-card">
               <div class="filter-grid">
@@ -727,5 +758,6 @@
     <script src="api.js"></script>
     <script src="app.js"></script>
     <script src="trafik.js"></script>
+    <script src="klinik.js"></script>
   </body>
 </html>
