@@ -19,10 +19,6 @@
 window.klinikData = window.klinikData || null;
 
 (function () {
-  const BULAN_NAMES = [
-    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-  ];
   const BULAN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   const CHART_COLORS = [
     '#f97316', '#2563eb', '#16a34a', '#9333ea', '#0ea5e9',
@@ -99,24 +95,37 @@ window.klinikData = window.klinikData || null;
   }
 
   function getSessionToken() {
+    if (window.__LSG_TOKEN__) return window.__LSG_TOKEN__;
     try {
       if (typeof sessionToken !== 'undefined' && sessionToken) return sessionToken;
-      return localStorage.getItem('lsg_token') || localStorage.getItem('token') || localStorage.getItem('sessionToken') || '';
-    } catch (e) {
-      return '';
-    }
+      const commonKeys = ['lsg_token', 'token', 'sessionToken', 'auth_token', 'petshop_token'];
+      for (const k of commonKeys) {
+        const v = localStorage.getItem(k) || sessionStorage.getItem(k);
+        if (v && v.length >= 20) return v;
+      }
+      for (const store of [localStorage, sessionStorage]) {
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          const v = store.getItem(k) || '';
+          if (/^[a-f0-9]{32,64}$/i.test(v.trim())) return v.trim();
+          if (v.startsWith('{') && v.includes('token')) {
+            try {
+              const obj = JSON.parse(v);
+              if (obj && typeof obj.token === 'string' && obj.token.length >= 20) return obj.token;
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (e) {}
+    return '';
   }
 
   async function fetchKlinikViaApi() {
     const token = getSessionToken();
-    // 1. Coba pakai fungsi helper dari api.js / app.js jika ada
-    if (typeof callApi === 'function') {
-      return await callApi('getKlinikData', token);
+    // FIXED: api.js callApi(fn, args) mengharapkan args berupa ARRAY [token]
+    if (typeof window.callApi === 'function') {
+      return await window.callApi('getKlinikData', [token]);
     }
-    if (typeof gasCall === 'function') {
-      return await gasCall('getKlinikData', [token]);
-    }
-    // 2. Coba pakai window.GAS_URL / APP_CONFIG jika ada
     const apiUrl =
       (window.APP_CONFIG && (window.APP_CONFIG.API_URL || window.APP_CONFIG.GAS_URL)) ||
       window.API_URL ||
@@ -167,7 +176,7 @@ window.klinikData = window.klinikData || null;
       kTahun.addEventListener('change', () => {
         populateFiltersForYear(kTahun.value);
         kCurrentPage = 1;
-        renderKlinik();
+        window.renderKlinik();
       });
     }
 
@@ -187,7 +196,7 @@ window.klinikData = window.klinikData || null;
           if (endEl) endEl.value = '';
         }
         kCurrentPage = 1;
-        renderKlinik();
+        window.renderKlinik();
       });
     }
 
@@ -196,7 +205,7 @@ window.klinikData = window.klinikData || null;
       if (el) {
         el.addEventListener('change', () => {
           kCurrentPage = 1;
-          renderKlinik();
+          window.renderKlinik();
         });
       }
     });
@@ -208,7 +217,7 @@ window.klinikData = window.klinikData || null;
         clearTimeout(timer);
         timer = setTimeout(() => {
           kCurrentPage = 1;
-          renderKlinik();
+          window.renderKlinik();
         }, 180);
       });
     }
@@ -448,7 +457,6 @@ window.klinikData = window.klinikData || null;
     const rows25 = (window.klinikData['2025'] || []).map(normalizeRow);
     const rows26 = (window.klinikData['2026'] || []).map(normalizeRow);
 
-    // Monthly bar comparison
     const canvas = document.getElementById('kcBulan');
     if (canvas) {
       destroyChart('kcBulan');
@@ -485,7 +493,6 @@ window.klinikData = window.klinikData || null;
       });
     }
 
-    // Category YoY table
     const tbody = document.getElementById('kKatCompareBody');
     if (tbody) {
       const katMap = {};
@@ -568,14 +575,12 @@ window.klinikData = window.klinikData || null;
     setText('kKpiUnpaid', fmtRp(unpaidOmzet));
     setText('kKpiUnpaidSub', `Invoice belum lunas: ${fmtNum(unpaidInvCount)}`);
 
-    // Donut: Kategori
     const katMap = {};
     kFilteredRows.forEach(r => {
       katMap[r.kategori] = (katMap[r.kategori] || 0) + (kKatMode === 'qty' ? r.qty : r.total);
     });
     renderDonut('chartKlinikKat', 'kat', Object.entries(katMap), kKatMode === 'qty' ? fmtNum : fmtRp);
 
-    // Donut: Dokter / Staff
     const dokMap = {};
     const dokInvSet = {};
     kFilteredRows.forEach(r => {
@@ -591,13 +596,8 @@ window.klinikData = window.klinikData || null;
       : Object.entries(dokMap);
     renderDonut('chartKlinikDokter', 'dok', dokEntries, kDokMode === 'inv' ? (v) => fmtNum(v) + ' inv' : fmtRp);
 
-    // Trend chart
     renderTrendChart(kFilteredRows, year, startDate, endDate);
-
-    // Detail table
     renderDetailTable();
-
-    // YoY comparison at bottom
     renderYoYCompare();
   };
 
