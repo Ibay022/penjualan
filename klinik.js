@@ -1,128 +1,661 @@
-// ===== MENU KLINIK =====
-// Baris: [saleId, tanggal, item, qty, total, dokter, pembayaran]
-let klinikData = null;
-let klinikFor = null;
+/**
+ * klinik.js - Menu Klinik Detail (setara tab Penjualan)
+ * Laras Satwa Graha Raya Dashboard 2025 vs 2026
+ *
+ * Struktur array per baris dari Code.gs v4 (getKlinikData):
+ * [0] saleId
+ * [1] dateISO (yyyy-MM-dd)
+ * [2] itemClean
+ * [3] qty
+ * [4] total
+ * [5] staffClean (Drh. ...)
+ * [6] payment (Paid / Unpaid / ...)
+ * [7] customer (opsional, dari v4)
+ * [8] location (opsional, dari v4)
+ * [9] status (opsional, dari v4)
+ * [10] unitPrice (opsional, dari v4)
+ */
 
-// kategori ditebak dari nama item (di sheet tidak ada kolom kategori). Urutan berpengaruh.
-const KATEGORI_KLINIK = [
-  ["Vaksin", /vaksin|felocell|nobivac|eurican|rabisin|defensor|vanguard/i],
-  ["Lab & Tes", /test ?kit|rapid test|combo test|hematologi|swab|trichogram|collecting blood|usg|rontgen|x-ray|kimia darah/i],
-  ["Konsultasi & Visit", /konsultasi|pemeriksaan|visit dokter|house call/i],
-  ["Rawat Inap", /rawat inap/i],
-  ["Penitipan", /penitipan/i],
-  ["Tindakan & Injeksi", /injeksi|^inj |infus|kastrasi|steril|operasi|bedah|scaling|anestesi|pemasangan|nebul|grooming|bandage/i],
-  ["Admin & Lainnya", /administrasi|delivery|tebus obat|collar/i],
-  ["Pakan", /recovery \d|vet wet|royal canin|^rc |^nb /i],
-];
-const kategoriKlinik = (item) => (KATEGORI_KLINIK.find((k) => k[1].test(item)) || ["Obat & Vitamin"])[0];
-const WARNA = ["#243c82", "#b50404", "#d97706", "#059669", "#4b63a8", "#e06666", "#8fa0cf", "#7c3aed", "#64748b"];
+window.klinikData = window.klinikData || null;
 
-function openKlinik() {
-  if (klinikData && klinikFor === allData) return renderKlinik();
-  const info = document.getElementById("kInfo");
-  info.textContent = "Memuat data klinik...";
-  const owner = allData;
-  google.script.run
-    .withSuccessHandler((res) => {
-      klinikData = res;
-      klinikFor = owner;
-      renderKlinik();
-    })
-    .withFailureHandler((err) => (info.textContent = err.message))
-    .getKlinikData(sessionToken);
-}
+(function () {
+  const BULAN_NAMES = [
+    'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+    'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  ];
+  const BULAN_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const CHART_COLORS = [
+    '#f97316', '#2563eb', '#16a34a', '#9333ea', '#0ea5e9',
+    '#eab308', '#ec4899', '#14b8a6', '#64748b', '#ef4444'
+  ];
 
-function renderKlinik() {
-  const el = (id) => document.getElementById(id);
-  const bulan = el("kBulan").value;
-  const pick = (y) => klinikData[y].filter((r) => !bulan || r[1].slice(5, 7) === bulan);
-  const now = pick("2026"), prev = pick("2025");
-  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-  const angka = (v) => Math.round(v).toLocaleString("id-ID");
-  const growth = (a, b) => (b ? `${a >= b ? "+" : ""}${(((a - b) / b) * 100).toFixed(1)}%` : "-");
+  const PAGE_SIZE = 50;
+  let kCurrentPage = 1;
+  let kKatMode = 'omzet';
+  let kDokMode = 'omzet';
+  let kTableMode = 'item'; // 'item' | 'invoice'
+  let kFilteredRows = [];
+  let kFilteredInvoices = [];
+  let kCharts = {};
+  let kBound = false;
+  let kLoading = false;
 
-  const sum = (rows) => rows.reduce((s, r) => s + r[4], 0);
-  const visits = (rows) => new Set(rows.map((r) => r[0])).size;
-  const group = (rows, key) => {
-    const m = {};
-    rows.forEach((r) => (m[key(r)] = (m[key(r)] || 0) + r[4]));
-    return m;
-  };
+  function fmtRp(n) {
+    const val = Math.round(Number(n) || 0);
+    const sign = val < 0 ? '-' : '';
+    return sign + 'Rp ' + Math.abs(val).toLocaleString('id-ID');
+  }
 
-  const a = sum(now), b = sum(prev), va = visits(now), vb = visits(prev);
-  const unpaid = sum(now.filter((r) => r[6] !== "Paid"));
-  const table = (id, head, body) => {
-    el(id).innerHTML =
-      "<thead><tr>" + head.map((h, i) => `<th class="${i ? "num" : ""}">${h}</th>`).join("") + "</tr></thead><tbody>" +
-      body.map((row) => "<tr>" + row.map((c, i) => `<td class="${i ? "num" : ""}">${c}</td>`).join("") + "</tr>").join("") +
-      "</tbody>";
-  };
-  table("kRingkas", ["Ringkasan", "2025", "2026", "Growth"], [
-    ["Omzet", formatRp(b), formatRp(a), growth(a, b)],
-    ["Kunjungan (invoice)", angka(vb), angka(va), growth(va, vb)],
-    ["Rata-rata per kunjungan", formatRp(Math.round(vb ? b / vb : 0)), formatRp(Math.round(va ? a / va : 0)), growth(va ? a / va : 0, vb ? b / vb : 0)],
-  ]);
-  el("kInfo").textContent = `Belum dibayar 2026: ${formatRp(unpaid)} (sudah termasuk di omzet).`;
+  function fmtNum(n) {
+    return (Number(n) || 0).toLocaleString('id-ID');
+  }
 
-  const draw = (id, config) => {
-    if (charts[id]) charts[id].destroy();
-    config.options = { responsive: true, maintainAspectRatio: false, ...config.options };
-    charts[id] = new Chart(el(id), config);
-  };
+  function escHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
-  const perBulan = (y) => {
-    const t = Array(12).fill(0);
-    klinikData[y].forEach((r) => r[1] && (t[Number(r[1].slice(5, 7)) - 1] += r[4]));
-    return t;
-  };
-  draw("kcBulan", {
-    type: "bar",
-    data: {
-      labels: MONTH_NAMES,
-      datasets: [
-        { label: "2025", data: perBulan("2025"), backgroundColor: "#8fa0cf" },
-        { label: "2026", data: perBulan("2026"), backgroundColor: "#243c82" },
-      ],
-    },
-  });
+  function categorizeItem(itemName) {
+    const s = String(itemName || '').toLowerCase();
+    if (/konsultasi|pemeriksaan|visit dokter|cek |usg|xray|x-ray|rontgen|tes |rapid|lab |darah|feses|urine|sitologi|swab/.test(s)) {
+      return 'Konsultasi & Diagnostik';
+    }
+    if (/vaksin|rabies|tricats|felocell|eurican|nobivac|dpv|dhlpp|f3|f4/.test(s)) {
+      return 'Vaksinasi';
+    }
+    if (/rawat inap|opname|kandang|infus|cairan infus|pemasangan infus|oksigen|nebul/.test(s)) {
+      return 'Rawat Inap & Tindakan';
+    }
+    if (/steril|operasi|bedah|jahit|bius|anestesi|scalling|scaling|cabut gigi|kastrasi|oh |ovario/.test(s)) {
+      return 'Operasi & Bedah';
+    }
+    if (/grooming|mandi|cukur|potong kuku|shampo/.test(s)) {
+      return 'Grooming Medis';
+    }
+    if (/injeksi|suntik|obat|tablet|kapsul|syrup|sirup|salep|tetes|cream|krim|vitamin|curcuma|antibiotik|racikan|metronidazole|cefadroxil|fluimucil|transfer factor|mirtazapine|b12|b complek|prednison|amoxicillin|doxy|ketoconazole|meloxicam|sucralfate/.test(s)) {
+      return 'Obat & Vitamin';
+    }
+    return 'Lainnya';
+  }
 
-  const donut = (id, map) => {
-    const e = Object.entries(map).sort((x, y) => y[1] - x[1]);
-    const total = e.reduce((s, x) => s + x[1], 0) || 1;
-    draw(id, {
-      type: "doughnut",
-      data: {
-        labels: e.map(([k, v]) => `${k} (${((v / total) * 100).toFixed(1)}%)`),
-        datasets: [{
-          data: e.map((x) => x[1]),
-          // warna tiap kategori tetap sama di donat 2025 dan 2026
-          backgroundColor: e.map(([k], i) => {
-            const n = [...KATEGORI_KLINIK.map((c) => c[0]), "Obat & Vitamin"].indexOf(k);
-            return WARNA[n < 0 ? i : n];
-          }),
-        }],
-      },
-      options: { plugins: { legend: { position: "bottom" } } },
+  function normalizeRow(r) {
+    return {
+      saleId: String(r[0] || ''),
+      date: String(r[1] || ''),
+      item: String(r[2] || ''),
+      qty: Number(r[3]) || 0,
+      total: Number(r[4]) || 0,
+      staff: String(r[5] || '(Kosong)'),
+      payment: String(r[6] || '(Kosong)'),
+      customer: String(r[7] || '-'),
+      location: String(r[8] || 'Laras Satwa Graha'),
+      status: String(r[9] || 'Active'),
+      unitPrice: r[10] != null ? Number(r[10]) || 0 : ((Number(r[3]) || 0) > 0 ? (Number(r[4]) || 0) / Number(r[3]) : 0),
+      kategori: categorizeItem(r[2])
+    };
+  }
+
+  function getSessionToken() {
+    try {
+      if (typeof sessionToken !== 'undefined' && sessionToken) return sessionToken;
+      return localStorage.getItem('lsg_token') || localStorage.getItem('token') || localStorage.getItem('sessionToken') || '';
+    } catch (e) {
+      return '';
+    }
+  }
+
+  async function fetchKlinikViaApi() {
+    const token = getSessionToken();
+    // 1. Coba pakai fungsi helper dari api.js / app.js jika ada
+    if (typeof callApi === 'function') {
+      return await callApi('getKlinikData', token);
+    }
+    if (typeof gasCall === 'function') {
+      return await gasCall('getKlinikData', [token]);
+    }
+    // 2. Coba pakai window.GAS_URL / APP_CONFIG jika ada
+    const apiUrl =
+      (window.APP_CONFIG && (window.APP_CONFIG.API_URL || window.APP_CONFIG.GAS_URL)) ||
+      window.API_URL ||
+      window.GAS_URL ||
+      '';
+    if (!apiUrl) throw new Error('Konfigurasi API_URL tidak ditemukan.');
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ fn: 'getKlinikData', args: [token] })
     });
+    const json = await res.json();
+    if (!json.ok) throw new Error(json.error || 'Gagal mengambil data klinik.');
+    return json.result;
+  }
+
+  function destroyChart(key) {
+    if (kCharts[key]) {
+      kCharts[key].destroy();
+      kCharts[key] = null;
+    }
+  }
+
+  function populateSelect(id, values, allLabel) {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const prev = sel.value;
+    const unique = Array.from(new Set(values.filter(Boolean))).sort((a, b) => a.localeCompare(b, 'id'));
+    sel.innerHTML = `<option value="">${escHtml(allLabel)}</option>` +
+      unique.map(v => `<option value="${escHtml(v)}">${escHtml(v)}</option>`).join('');
+    if (unique.includes(prev)) sel.value = prev;
+  }
+
+  function populateFiltersForYear(year) {
+    const rows = ((window.klinikData && window.klinikData[year]) || []).map(normalizeRow);
+    populateSelect('kLokasi', rows.map(r => r.location), 'Semua Lokasi');
+    populateSelect('kDokter', rows.map(r => r.staff), 'Semua Dokter / Staff');
+    populateSelect('kPayment', rows.map(r => r.payment), 'Semua Status');
+    populateSelect('kKategori', rows.map(r => r.kategori), 'Semua Kategori');
+  }
+
+  function bindEventsOnce() {
+    if (kBound) return;
+    kBound = true;
+
+    const kTahun = document.getElementById('kTahun');
+    if (kTahun) {
+      kTahun.addEventListener('change', () => {
+        populateFiltersForYear(kTahun.value);
+        kCurrentPage = 1;
+        renderKlinik();
+      });
+    }
+
+    const kBulan = document.getElementById('kBulan');
+    if (kBulan) {
+      kBulan.addEventListener('change', () => {
+        const y = document.getElementById('kTahun')?.value || '2026';
+        const m = kBulan.value;
+        const startEl = document.getElementById('kStart');
+        const endEl = document.getElementById('kEnd');
+        if (m) {
+          const lastDay = new Date(Number(y), Number(m), 0).getDate();
+          if (startEl) startEl.value = `${y}-${m}-01`;
+          if (endEl) endEl.value = `${y}-${m}-${String(lastDay).padStart(2, '0')}`;
+        } else {
+          if (startEl) startEl.value = '';
+          if (endEl) endEl.value = '';
+        }
+        kCurrentPage = 1;
+        renderKlinik();
+      });
+    }
+
+    ['kStart', 'kEnd', 'kLokasi', 'kDokter', 'kPayment', 'kKategori'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener('change', () => {
+          kCurrentPage = 1;
+          renderKlinik();
+        });
+      }
+    });
+
+    const kSearch = document.getElementById('kSearch');
+    if (kSearch) {
+      let timer = null;
+      kSearch.addEventListener('input', () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          kCurrentPage = 1;
+          renderKlinik();
+        }, 180);
+      });
+    }
+  }
+
+  function groupInvoices(rows) {
+    const map = new Map();
+    rows.forEach(r => {
+      const key = r.saleId;
+      if (!map.has(key)) {
+        map.set(key, {
+          saleId: r.saleId,
+          date: r.date,
+          customer: r.customer,
+          location: r.location,
+          staffSet: new Set(),
+          items: [],
+          totalQty: 0,
+          totalOmzet: 0,
+          payment: r.payment,
+          status: r.status
+        });
+      }
+      const g = map.get(key);
+      if (r.date && (!g.date || r.date < g.date)) g.date = r.date;
+      if (r.staff && r.staff !== '(Kosong)') g.staffSet.add(r.staff);
+      g.items.push(r.item);
+      g.totalQty += r.qty;
+      g.totalOmzet += r.total;
+      if (String(r.payment).toLowerCase() === 'unpaid') g.payment = 'Unpaid';
+    });
+    return Array.from(map.values()).sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return b.saleId.localeCompare(a.saleId);
+    });
+  }
+
+  function renderDonut(canvasId, chartKey, entries, valueFormatter) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas) return;
+    destroyChart(chartKey);
+
+    const sorted = entries.sort((a, b) => b[1] - a[1]);
+    const top = sorted.slice(0, 7);
+    const rest = sorted.slice(7).reduce((s, e) => s + e[1], 0);
+    if (rest > 0) top.push(['Lainnya', rest]);
+
+    kCharts[chartKey] = new Chart(canvas, {
+      type: 'doughnut',
+      data: {
+        labels: top.map(e => e[0]),
+        datasets: [{
+          data: top.map(e => e[1]),
+          backgroundColor: CHART_COLORS,
+          borderWidth: 2,
+          borderColor: '#ffffff'
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'right', labels: { boxWidth: 12, font: { size: 11 } } },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const total = ctx.dataset.data.reduce((a, b) => a + b, 0) || 1;
+                const pct = ((ctx.parsed / total) * 100).toFixed(1);
+                return `${ctx.label}: ${valueFormatter(ctx.parsed)} (${pct}%)`;
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderTrendChart(rows, year, startDate, endDate) {
+    const canvas = document.getElementById('chartKlinikTrend');
+    if (!canvas) return;
+    destroyChart('trend');
+
+    let isDaily = false;
+    if (startDate && endDate) {
+      const diffDays = (new Date(endDate) - new Date(startDate)) / 86400000;
+      isDaily = diffDays >= 0 && diffDays <= 35;
+    }
+
+    const titleEl = document.getElementById('kTrendTitle');
+    if (titleEl) {
+      titleEl.textContent = isDaily
+        ? `Tren Omzet Klinik Harian (${year})`
+        : `Tren Omzet Klinik Bulanan (${year})`;
+    }
+
+    let labels = [];
+    let values = [];
+    if (isDaily) {
+      const byDay = {};
+      rows.forEach(r => {
+        if (!r.date) return;
+        byDay[r.date] = (byDay[r.date] || 0) + r.total;
+      });
+      labels = Object.keys(byDay).sort();
+      values = labels.map(d => byDay[d]);
+    } else {
+      const byMonth = new Array(12).fill(0);
+      rows.forEach(r => {
+        const m = parseInt((r.date || '').slice(5, 7), 10);
+        if (m >= 1 && m <= 12) byMonth[m - 1] += r.total;
+      });
+      labels = BULAN_SHORT;
+      values = byMonth;
+    }
+
+    kCharts.trend = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: 'Omzet Klinik',
+          data: values,
+          borderColor: '#f97316',
+          backgroundColor: 'rgba(249, 115, 22, 0.14)',
+          fill: true,
+          tension: 0.3,
+          pointRadius: isDaily ? 3 : 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: (ctx) => fmtRp(ctx.parsed.y) } }
+        },
+        scales: {
+          y: {
+            ticks: {
+              callback: (v) => v >= 1e6 ? (v / 1e6).toFixed(1) + ' jt' : fmtNum(v)
+            }
+          }
+        }
+      }
+    });
+  }
+
+  function renderDetailTable() {
+    const thead = document.getElementById('kTableHead');
+    const tbody = document.getElementById('kTableBody');
+    const countEl = document.getElementById('kTableCount');
+    const pageInfo = document.getElementById('kPageInfo');
+    const prevBtn = document.getElementById('kPrev');
+    const nextBtn = document.getElementById('kNext');
+    if (!thead || !tbody) return;
+
+    const list = kTableMode === 'invoice' ? kFilteredInvoices : kFilteredRows;
+    const totalPages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (kCurrentPage > totalPages) kCurrentPage = totalPages;
+    if (kCurrentPage < 1) kCurrentPage = 1;
+
+    const startIdx = (kCurrentPage - 1) * PAGE_SIZE;
+    const slice = list.slice(startIdx, startIdx + PAGE_SIZE);
+
+    if (kTableMode === 'invoice') {
+      thead.innerHTML = `
+        <tr>
+          <th>Tanggal</th>
+          <th>No. Invoice</th>
+          <th>Pelanggan</th>
+          <th>Lokasi</th>
+          <th>Dokter / Staff</th>
+          <th class="num">Jml Item</th>
+          <th class="num">Total</th>
+          <th>Pembayaran</th>
+        </tr>`;
+      tbody.innerHTML = slice.length
+        ? slice.map(inv => {
+            const isPaid = String(inv.payment).toLowerCase() === 'paid';
+            const badgeClass = isPaid ? 'badge-success' : 'badge-danger';
+            const staffList = Array.from(inv.staffSet).join(', ') || '(Kosong)';
+            return `
+              <tr>
+                <td>${escHtml(inv.date || '-')}</td>
+                <td><strong>${escHtml(inv.saleId)}</strong></td>
+                <td>${escHtml(inv.customer)}</td>
+                <td>${escHtml(inv.location)}</td>
+                <td>${escHtml(staffList)}</td>
+                <td class="num">${fmtNum(inv.items.length)}</td>
+                <td class="num"><strong>${fmtRp(inv.totalOmzet)}</strong></td>
+                <td><span class="badge ${badgeClass}">${escHtml(inv.payment)}</span></td>
+              </tr>`;
+          }).join('')
+        : '<tr><td colspan="8" style="text-align:center;padding:20px;color:#6b7280">Tidak ada data sesuai filter.</td></tr>';
+      if (countEl) countEl.textContent = `${fmtNum(list.length)} invoice unik`;
+    } else {
+      thead.innerHTML = `
+        <tr>
+          <th>Tanggal</th>
+          <th>No. Invoice</th>
+          <th>Pelanggan</th>
+          <th>Item / Layanan</th>
+          <th>Kategori</th>
+          <th class="num">Qty</th>
+          <th class="num">Total</th>
+          <th>Dokter / Staff</th>
+          <th>Pembayaran</th>
+        </tr>`;
+      tbody.innerHTML = slice.length
+        ? slice.map(r => {
+            const isPaid = String(r.payment).toLowerCase() === 'paid';
+            const badgeClass = isPaid ? 'badge-success' : 'badge-danger';
+            return `
+              <tr>
+                <td>${escHtml(r.date || '-')}</td>
+                <td>${escHtml(r.saleId)}</td>
+                <td>${escHtml(r.customer)}</td>
+                <td>${escHtml(r.item)}</td>
+                <td>${escHtml(r.kategori)}</td>
+                <td class="num">${fmtNum(r.qty)}</td>
+                <td class="num"><strong>${fmtRp(r.total)}</strong></td>
+                <td>${escHtml(r.staff)}</td>
+                <td><span class="badge ${badgeClass}">${escHtml(r.payment)}</span></td>
+              </tr>`;
+          }).join('')
+        : '<tr><td colspan="9" style="text-align:center;padding:20px;color:#6b7280">Tidak ada data sesuai filter.</td></tr>';
+      if (countEl) countEl.textContent = `${fmtNum(list.length)} baris item`;
+    }
+
+    if (pageInfo) pageInfo.textContent = `Halaman ${kCurrentPage} / ${totalPages}`;
+    if (prevBtn) prevBtn.disabled = kCurrentPage <= 1;
+    if (nextBtn) nextBtn.disabled = kCurrentPage >= totalPages;
+  }
+
+  function renderYoYCompare() {
+    if (!window.klinikData) return;
+    const rows25 = (window.klinikData['2025'] || []).map(normalizeRow);
+    const rows26 = (window.klinikData['2026'] || []).map(normalizeRow);
+
+    // Monthly bar comparison
+    const canvas = document.getElementById('kcBulan');
+    if (canvas) {
+      destroyChart('kcBulan');
+      const m25 = new Array(12).fill(0);
+      const m26 = new Array(12).fill(0);
+      rows25.forEach(r => {
+        const m = parseInt((r.date || '').slice(5, 7), 10);
+        if (m >= 1 && m <= 12) m25[m - 1] += r.total;
+      });
+      rows26.forEach(r => {
+        const m = parseInt((r.date || '').slice(5, 7), 10);
+        if (m >= 1 && m <= 12) m26[m - 1] += r.total;
+      });
+
+      kCharts.kcBulan = new Chart(canvas, {
+        type: 'bar',
+        data: {
+          labels: BULAN_SHORT,
+          datasets: [
+            { label: 'Klinik 2025', data: m25, backgroundColor: '#cbd5e1', borderRadius: 4 },
+            { label: 'Klinik 2026', data: m26, backgroundColor: '#f97316', borderRadius: 4 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            tooltip: { callbacks: { label: (ctx) => `${ctx.dataset.label}: ${fmtRp(ctx.parsed.y)}` } }
+          },
+          scales: {
+            y: { ticks: { callback: (v) => v >= 1e6 ? (v / 1e6).toFixed(0) + ' jt' : fmtNum(v) } }
+          }
+        }
+      });
+    }
+
+    // Category YoY table
+    const tbody = document.getElementById('kKatCompareBody');
+    if (tbody) {
+      const katMap = {};
+      const add = (r, yr) => {
+        if (!katMap[r.kategori]) katMap[r.kategori] = { q25: 0, o25: 0, q26: 0, o26: 0 };
+        if (yr === '2025') { katMap[r.kategori].q25 += r.qty; katMap[r.kategori].o25 += r.total; }
+        else { katMap[r.kategori].q26 += r.qty; katMap[r.kategori].o26 += r.total; }
+      };
+      rows25.forEach(r => add(r, '2025'));
+      rows26.forEach(r => add(r, '2026'));
+
+      const entries = Object.entries(katMap).sort((a, b) => b[1].o26 - a[1].o26);
+      tbody.innerHTML = entries.map(([kat, d]) => {
+        const growth = d.o25 > 0 ? ((d.o26 - d.o25) / d.o25) * 100 : (d.o26 > 0 ? 100 : 0);
+        const cls = growth >= 0 ? 'color:#16a34a;font-weight:600' : 'color:#dc2626;font-weight:600';
+        return `
+          <tr>
+            <td><strong>${escHtml(kat)}</strong></td>
+            <td class="num">${fmtNum(d.q25)}</td>
+            <td class="num">${fmtRp(d.o25)}</td>
+            <td class="num">${fmtNum(d.q26)}</td>
+            <td class="num">${fmtRp(d.o26)}</td>
+            <td class="num" style="${cls}">${growth >= 0 ? '+' : ''}${growth.toFixed(1)}%</td>
+          </tr>`;
+      }).join('');
+    }
+  }
+
+  window.renderKlinik = function renderKlinik() {
+    if (!window.klinikData) return;
+    bindEventsOnce();
+
+    const year = document.getElementById('kTahun')?.value || '2026';
+    const startDate = document.getElementById('kStart')?.value || '';
+    const endDate = document.getElementById('kEnd')?.value || '';
+    const lokasi = document.getElementById('kLokasi')?.value || '';
+    const dokter = document.getElementById('kDokter')?.value || '';
+    const payment = document.getElementById('kPayment')?.value || '';
+    const kategori = document.getElementById('kKategori')?.value || '';
+    const q = (document.getElementById('kSearch')?.value || '').trim().toLowerCase();
+
+    const rawRows = (window.klinikData[year] || []).map(normalizeRow);
+    kFilteredRows = rawRows.filter(r => {
+      if (startDate && r.date && r.date < startDate) return false;
+      if (endDate && r.date && r.date > endDate) return false;
+      if (lokasi && r.location !== lokasi) return false;
+      if (dokter && r.staff !== dokter) return false;
+      if (payment && r.payment !== payment) return false;
+      if (kategori && r.kategori !== kategori) return false;
+      if (q) {
+        const hay = `${r.saleId} ${r.customer} ${r.item} ${r.staff}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    }).sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return b.saleId.localeCompare(a.saleId);
+    });
+
+    kFilteredInvoices = groupInvoices(kFilteredRows);
+
+    const totalOmzet = kFilteredRows.reduce((s, r) => s + r.total, 0);
+    const paidOmzet = kFilteredRows.filter(r => r.payment.toLowerCase() === 'paid').reduce((s, r) => s + r.total, 0);
+    const unpaidOmzet = kFilteredRows.filter(r => r.payment.toLowerCase() !== 'paid').reduce((s, r) => s + r.total, 0);
+    const invCount = kFilteredInvoices.length;
+    const unpaidInvCount = kFilteredInvoices.filter(inv => inv.payment.toLowerCase() !== 'paid').length;
+    const aov = invCount > 0 ? totalOmzet / invCount : 0;
+
+    const setText = (id, txt) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+
+    setText('kFilterInfo', `Menampilkan ${fmtNum(kFilteredRows.length)} item (${fmtNum(invCount)} invoice unik)`);
+    setText('kKpiOmzet', fmtRp(totalOmzet));
+    setText('kKpiPaidSub', `Terbayar (Paid): ${fmtRp(paidOmzet)}`);
+    setText('kKpiInv', fmtNum(invCount));
+    setText('kKpiItemSub', `${fmtNum(kFilteredRows.length)} baris item/layanan`);
+    setText('kKpiAov', fmtRp(aov));
+    setText('kKpiUnpaid', fmtRp(unpaidOmzet));
+    setText('kKpiUnpaidSub', `Invoice belum lunas: ${fmtNum(unpaidInvCount)}`);
+
+    // Donut: Kategori
+    const katMap = {};
+    kFilteredRows.forEach(r => {
+      katMap[r.kategori] = (katMap[r.kategori] || 0) + (kKatMode === 'qty' ? r.qty : r.total);
+    });
+    renderDonut('chartKlinikKat', 'kat', Object.entries(katMap), kKatMode === 'qty' ? fmtNum : fmtRp);
+
+    // Donut: Dokter / Staff
+    const dokMap = {};
+    const dokInvSet = {};
+    kFilteredRows.forEach(r => {
+      if (kDokMode === 'inv') {
+        if (!dokInvSet[r.staff]) dokInvSet[r.staff] = new Set();
+        dokInvSet[r.staff].add(r.saleId);
+      } else {
+        dokMap[r.staff] = (dokMap[r.staff] || 0) + r.total;
+      }
+    });
+    const dokEntries = kDokMode === 'inv'
+      ? Object.entries(dokInvSet).map(([k, set]) => [k, set.size])
+      : Object.entries(dokMap);
+    renderDonut('chartKlinikDokter', 'dok', dokEntries, kDokMode === 'inv' ? (v) => fmtNum(v) + ' inv' : fmtRp);
+
+    // Trend chart
+    renderTrendChart(kFilteredRows, year, startDate, endDate);
+
+    // Detail table
+    renderDetailTable();
+
+    // YoY comparison at bottom
+    renderYoYCompare();
   };
-  const kat = (r) => kategoriKlinik(r[2]);
-  const ka = group(now, kat), kb = group(prev, kat);
-  donut("kcKat26", ka);
-  donut("kcKat25", kb);
-  donut("kcDokter", group(now, (r) => r[5]));
-  donut("kcBayar", group(now, (r) => r[6]));
 
-  table("kKategori", ["Kategori", "Omzet 2025", "Omzet 2026", "Growth"],
-    Object.keys({ ...kb, ...ka })
-      .sort((x, y) => (ka[y] || 0) - (ka[x] || 0))
-      .map((k) => [k, formatRp(kb[k] || 0), formatRp(ka[k] || 0), growth(ka[k] || 0, kb[k] || 0)]),
-  );
+  window.openKlinik = async function openKlinik() {
+    bindEventsOnce();
+    if (window.klinikData) {
+      populateFiltersForYear(document.getElementById('kTahun')?.value || '2026');
+      window.renderKlinik();
+      return;
+    }
+    if (kLoading) return;
+    kLoading = true;
+    const infoEl = document.getElementById('kFilterInfo');
+    if (infoEl) infoEl.textContent = 'Memuat data Klinik 2025 & 2026...';
+    try {
+      window.klinikData = await fetchKlinikViaApi();
+      populateFiltersForYear(document.getElementById('kTahun')?.value || '2026');
+      window.renderKlinik();
+    } catch (err) {
+      if (infoEl) infoEl.textContent = 'Gagal memuat data klinik: ' + (err.message || err);
+    } finally {
+      kLoading = false;
+    }
+  };
 
-  const ia = group(now, (r) => r[2]), ib = group(prev, (r) => r[2]);
-  table("kItem", ["10 Item Teratas 2026", "Omzet 2025", "Omzet 2026", "Growth"],
-    Object.keys(ia)
-      .sort((x, y) => ia[y] - ia[x])
-      .slice(0, 10)
-      .map((k) => [esc(k.length > 55 ? k.slice(0, 55) + "…" : k), formatRp(ib[k] || 0), formatRp(ia[k]), growth(ia[k], ib[k] || 0)]),
-  );
-}
+  window.resetKlinikFilter = function () {
+    ['kStart', 'kEnd', 'kBulan', 'kLokasi', 'kDokter', 'kPayment', 'kKategori', 'kSearch'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    kCurrentPage = 1;
+    window.renderKlinik();
+  };
+
+  window.setKlinikKatMode = function (mode) {
+    kKatMode = mode;
+    document.getElementById('btnKlinikKatOmzet')?.classList.toggle('active', mode === 'omzet');
+    document.getElementById('btnKlinikKatQty')?.classList.toggle('active', mode === 'qty');
+    window.renderKlinik();
+  };
+
+  window.setKlinikDokMode = function (mode) {
+    kDokMode = mode;
+    document.getElementById('btnKlinikDokOmzet')?.classList.toggle('active', mode === 'omzet');
+    document.getElementById('btnKlinikDokInv')?.classList.toggle('active', mode === 'inv');
+    window.renderKlinik();
+  };
+
+  window.setKlinikTableMode = function (mode) {
+    kTableMode = mode;
+    kCurrentPage = 1;
+    document.getElementById('btnKlinikViewItem')?.classList.toggle('active', mode === 'item');
+    document.getElementById('btnKlinikViewInv')?.classList.toggle('active', mode === 'invoice');
+    renderDetailTable();
+  };
+
+  window.changeKlinikPage = function (delta) {
+    kCurrentPage += delta;
+    renderDetailTable();
+  };
+})();
