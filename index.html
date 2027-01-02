@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Dashboard Penjualan Petshop 2025 vs 2026</title>
+    <title>Dashboard Penjualan Petshop &amp; Klinik 2025 vs 2026</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
     <link rel="stylesheet" href="style.css" />
     <link rel="icon" href="assets/larasgroup.png" />
@@ -14,7 +14,7 @@
       <div class="login-card">
         <img class="login-logo" src="assets/larasgroup.png" alt="Laras Satwa Graha Raya" />
         <h1>Login Dashboard</h1>
-        <p class="sub">Masuk untuk melihat data penjualan petshop 2025 vs 2026.</p>
+        <p class="sub">Masuk untuk melihat data penjualan petshop &amp; klinik 2025 vs 2026.</p>
 
         <div id="loginError" class="login-error hidden"></div>
 
@@ -60,7 +60,7 @@
             <img class="brand-logo" src="assets/larasgroup.png" alt="" />
             <div style="min-width: 0">
               <div class="brand-text">Laras Satwa</div>
-              <div class="brand-sub">Penjualan 2025 – 2026</div>
+              <div class="brand-sub">Petshop &amp; Klinik 2025 – 2026</div>
             </div>
           </div>
           <button
@@ -127,7 +127,7 @@
                 &#9776;
               </button>
               <div class="brand">
-                <h1 id="pageTitle">Dashboard Penjualan Petshop</h1>
+                <h1 id="pageTitle">Dashboard Penjualan Petshop &amp; Klinik</h1>
                 <p id="metaInfo">Memuat data dari Google Sheets...</p>
               </div>
             </div>
@@ -145,10 +145,84 @@
             <button class="btn btn-primary" onclick="loadData()">Coba Lagi</button>
           </div>
 
-          <!-- TAB 1: YOY PENCAPAIAN -->
+          <!-- TAB 1: YOY PENCAPAIAN (GABUNGAN PETSHOP + KLINIK) -->
           <div id="tab-yoy" class="hidden">
             <div id="yoyNotice" class="notice hidden"></div>
 
+            <!-- RINGKASAN GABUNGAN PETSHOP + KLINIK -->
+            <div class="card" style="margin-bottom: 16px; border-left: 4px solid #f97316">
+              <div class="table-header" style="flex-wrap: wrap; gap: 10px">
+                <div>
+                  <h3 class="chart-title" style="margin: 0">Ringkasan Total Gabungan: Petshop + Klinik</h3>
+                  <div class="chart-subtitle" id="ykStatusInfo">Memuat data gabungan Petshop &amp; Klinik 2025 vs 2026...</div>
+                </div>
+                <div class="mini-toggle" id="ykSourceToggle">
+                  <button data-src="gabungan" class="active" onclick="setYkSource('gabungan')">Gabungan</button>
+                  <button data-src="petshop" onclick="setYkSource('petshop')">Petshop Saja</button>
+                  <button data-src="klinik" onclick="setYkSource('klinik')">Klinik Saja</button>
+                </div>
+              </div>
+
+              <div class="kpi-grid" style="margin-top: 12px; margin-bottom: 12px">
+                <div class="kpi-card">
+                  <div class="kpi-label">
+                    <span id="ykOmzetLabel">Total Gabungan 2026</span>
+                    <span id="ykOmzetBadge" class="badge badge-info">0%</span>
+                  </div>
+                  <div class="kpi-value" id="ykOmzet26">Rp 0</div>
+                  <div class="kpi-sub" id="ykOmzetSub">2025: Rp 0</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">
+                    <span>Omzet Petshop 2026</span>
+                    <span id="ykPetshopBadge" class="badge badge-info">0%</span>
+                  </div>
+                  <div class="kpi-value" id="ykPetshop26">Rp 0</div>
+                  <div class="kpi-sub" id="ykPetshopSub">2025: Rp 0</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">
+                    <span>Omzet Klinik 2026</span>
+                    <span id="ykKlinikBadge" class="badge badge-info">0%</span>
+                  </div>
+                  <div class="kpi-value" id="ykKlinik26">Rp 0</div>
+                  <div class="kpi-sub" id="ykKlinikSub">2025: Rp 0</div>
+                </div>
+                <div class="kpi-card">
+                  <div class="kpi-label">
+                    <span>Total Transaksi (Faktur + Inv)</span>
+                    <span id="ykTrxBadge" class="badge badge-info">0%</span>
+                  </div>
+                  <div class="kpi-value" id="ykTrx26">0</div>
+                  <div class="kpi-sub" id="ykTrxSub">2025: 0 trx</div>
+                </div>
+              </div>
+
+              <div class="chart-wrap tall" style="margin-bottom: 14px">
+                <canvas id="chartYkStacked"></canvas>
+              </div>
+
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Bulan</th>
+                      <th class="num">Petshop 2025</th>
+                      <th class="num">Klinik 2025</th>
+                      <th class="num">Total 2025</th>
+                      <th class="num">Petshop 2026</th>
+                      <th class="num">Klinik 2026</th>
+                      <th class="num">Total 2026</th>
+                      <th class="num">Selisih YoY</th>
+                      <th class="num">Growth</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ykMonthTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <!-- FILTER & DETAIL PETSHOP EXISTING (TETAP KOMPATIBEL DENGAN app.js) -->
             <div class="card filter-card">
               <div class="filter-grid">
                 <div class="field">
@@ -228,7 +302,7 @@
               <div class="card">
                 <div class="chart-header">
                   <div>
-                    <h3 class="chart-title">Diagram Donat: Pencapaian Omzet 2026</h3>
+                    <h3 class="chart-title">Diagram Donat: Pencapaian Omzet Petshop 2026</h3>
                     <div class="chart-subtitle" id="yDonutSub">Terhadap target omzet</div>
                   </div>
                 </div>
@@ -243,7 +317,7 @@
               <div class="card">
                 <div class="chart-header">
                   <div>
-                    <h3 class="chart-title">Diagram Donat: Cara Bayar</h3>
+                    <h3 class="chart-title">Diagram Donat: Cara Bayar Petshop</h3>
                     <div class="chart-subtitle">Bandingkan proporsi metode bayar</div>
                   </div>
                   <div class="mini-toggle">
@@ -258,7 +332,7 @@
             <div class="card chart-full">
               <div class="chart-header">
                 <div>
-                  <h3 class="chart-title">Perbandingan Omzet Bulanan: 2025 vs 2026</h3>
+                  <h3 class="chart-title">Perbandingan Omzet Bulanan Petshop: 2025 vs 2026</h3>
                   <div class="chart-subtitle">Batang abu menunjukkan realisasi 2025 sebagai pembanding</div>
                 </div>
               </div>
@@ -267,7 +341,7 @@
 
             <div class="card" style="margin-bottom: 16px">
               <div class="table-header">
-                <h3 class="chart-title" style="margin: 0">Tabel Pencapaian Bulanan (Jan – Des)</h3>
+                <h3 class="chart-title" style="margin: 0">Tabel Pencapaian Bulanan Petshop (Jan – Des)</h3>
                 <span class="chart-subtitle" id="yMonthTargetInfo">Target per bulan</span>
                 <div class="mini-toggle">
                   <button data-cmp="target" class="active" onclick="setCompareMode('target')">vs Target</button>
@@ -321,12 +395,29 @@
             </div>
           </div>
 
-          <!-- TAB 2: PENJUALAN -->
+          <!-- TAB 2: KLINIK (DETAIL SEPERTI PENJUALAN) -->
           <div id="tab-klinik" class="hidden">
             <div class="card filter-card">
-              <div class="filter-grid"><div class="field"><label for="kBulan">Bulan</label>
-                <select id="kBulan" onchange="klinikData && renderKlinik()">
-                    <option value="">Semua Bulan (Jan – Des)</option>
+              <div class="filter-grid">
+                <div class="field">
+                  <label for="kTahun">Tahun Data</label>
+                  <select id="kTahun">
+                    <option value="2026">2026</option>
+                    <option value="2025">2025</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="kStart">Tanggal Mulai</label>
+                  <input type="date" id="kStart" />
+                </div>
+                <div class="field">
+                  <label for="kEnd">Tanggal Akhir</label>
+                  <input type="date" id="kEnd" />
+                </div>
+                <div class="field">
+                  <label for="kBulan">Bulan Cepat</label>
+                  <select id="kBulan">
+                    <option value="">Semua Bulan</option>
                     <option value="01">Januari</option>
                     <option value="02">Februari</option>
                     <option value="03">Maret</option>
@@ -339,16 +430,167 @@
                     <option value="10">Oktober</option>
                     <option value="11">November</option>
                     <option value="12">Desember</option>
-                  </select></div></div>
-              <div class="filter-footer"><span id="kInfo"></span></div>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="kLokasi">Lokasi / Cabang</label>
+                  <select id="kLokasi">
+                    <option value="">Semua Lokasi</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="kDokter">Dokter / Staff</label>
+                  <select id="kDokter">
+                    <option value="">Semua Dokter / Staff</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="kPayment">Status Pembayaran</label>
+                  <select id="kPayment">
+                    <option value="">Semua Status</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="kKategori">Kategori Layanan</label>
+                  <select id="kKategori">
+                    <option value="">Semua Kategori</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="kSearch">Cari Invoice / Pelanggan / Item</label>
+                  <input type="text" id="kSearch" placeholder="Ketik Sale ID / nama / layanan..." />
+                </div>
+              </div>
+              <div class="filter-footer">
+                <span id="kFilterInfo">Menampilkan 0 baris</span>
+                <button class="btn" onclick="resetKlinikFilter()">Reset Filter</button>
+              </div>
             </div>
-            <div class="card t-card"><div class="t-scroll"><table id="kRingkas" class="t-table"></table></div></div>
-            <div class="card t-card"><h3>Omzet Klinik per Bulan: 2025 vs 2026</h3><div class="t-chart"><canvas id="kcBulan"></canvas></div></div>
-            <div class="t-grid"><div class="card t-card"><h3>Omzet per Kategori 2026</h3><div class="t-chart"><canvas id="kcKat26"></canvas></div></div><div class="card t-card"><h3>Omzet per Kategori 2025</h3><div class="t-chart"><canvas id="kcKat25"></canvas></div></div><div class="card t-card"><h3>Omzet per Dokter 2026</h3><div class="t-chart"><canvas id="kcDokter"></canvas></div></div><div class="card t-card"><h3>Status Pembayaran 2026</h3><div class="t-chart"><canvas id="kcBayar"></canvas></div></div></div>
-            <div class="card t-card"><div class="t-scroll"><table id="kKategori" class="t-table"></table></div></div>
-            <div class="card t-card"><div class="t-scroll"><table id="kItem" class="t-table"></table></div></div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label">Total Omzet Klinik</div>
+                <div class="kpi-value" id="kKpiOmzet">Rp 0</div>
+                <div class="kpi-sub" id="kKpiPaidSub">Terbayar (Paid): Rp 0</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Jumlah Invoice (Unik)</div>
+                <div class="kpi-value" id="kKpiInv">0</div>
+                <div class="kpi-sub" id="kKpiItemSub">0 baris item/layanan</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Rata-rata / Invoice</div>
+                <div class="kpi-value" id="kKpiAov">Rp 0</div>
+                <div class="kpi-sub">Average Order Value (AOV)</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label">Total Belum Lunas</div>
+                <div class="kpi-value" id="kKpiUnpaid">Rp 0</div>
+                <div class="kpi-sub" id="kKpiUnpaidSub">Invoice belum lunas: 0</div>
+              </div>
+            </div>
+
+            <div class="charts-row">
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Kategori Layanan</h3>
+                    <div class="chart-subtitle">Proporsi berdasarkan filter aktif</div>
+                  </div>
+                  <div class="mini-toggle">
+                    <button id="btnKlinikKatOmzet" class="active" onclick="setKlinikKatMode('omzet')">Omzet</button>
+                    <button id="btnKlinikKatQty" onclick="setKlinikKatMode('qty')">Qty</button>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chartKlinikKat"></canvas></div>
+              </div>
+              <div class="card">
+                <div class="chart-header">
+                  <div>
+                    <h3 class="chart-title">Diagram Donat: Dokter / Staff</h3>
+                    <div class="chart-subtitle">Kontribusi omzet per dokter/staff</div>
+                  </div>
+                  <div class="mini-toggle">
+                    <button id="btnKlinikDokOmzet" class="active" onclick="setKlinikDokMode('omzet')">Omzet</button>
+                    <button id="btnKlinikDokInv" onclick="setKlinikDokMode('inv')">Invoice</button>
+                  </div>
+                </div>
+                <div class="chart-wrap"><canvas id="chartKlinikDokter"></canvas></div>
+              </div>
+            </div>
+
+            <div class="card chart-full">
+              <div class="chart-header">
+                <div>
+                  <h3 class="chart-title" id="kTrendTitle">Tren Omzet Klinik Bulanan</h3>
+                  <div class="chart-subtitle">
+                    Otomatis beralih ke harian jika rentang filter &le; 35 hari
+                  </div>
+                </div>
+              </div>
+              <div class="chart-wrap"><canvas id="chartKlinikTrend"></canvas></div>
+            </div>
+
+            <div class="card" style="margin-bottom: 16px">
+              <div class="table-header" style="flex-wrap: wrap; gap: 10px">
+                <div>
+                  <h3 class="chart-title" style="margin: 0">Detail Transaksi Klinik</h3>
+                  <span class="chart-subtitle" id="kTableCount">0 baris</span>
+                </div>
+                <div class="mini-toggle">
+                  <button id="btnKlinikViewItem" class="active" onclick="setKlinikTableMode('item')">Per Item</button>
+                  <button id="btnKlinikViewInv" onclick="setKlinikTableMode('invoice')">Per Invoice</button>
+                </div>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead id="kTableHead"></thead>
+                  <tbody id="kTableBody"></tbody>
+                </table>
+              </div>
+              <div class="pagination">
+                <span id="kPageInfo">Halaman 1 / 1</span>
+                <div class="pagination-btns">
+                  <button class="btn" id="kPrev" onclick="changeKlinikPage(-1)">Sebelumnya</button>
+                  <button class="btn" id="kNext" onclick="changeKlinikPage(1)">Berikutnya</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card chart-full">
+              <div class="chart-header">
+                <div>
+                  <h3 class="chart-title">Perbandingan Omzet Klinik Bulanan: 2025 vs 2026</h3>
+                  <div class="chart-subtitle">Ringkasan tahunan penuh untuk pembanding</div>
+                </div>
+              </div>
+              <div class="chart-wrap"><canvas id="kcBulan"></canvas></div>
+            </div>
+
+            <div class="card">
+              <div class="table-header">
+                <h3 class="chart-title" style="margin: 0">Ringkasan Kategori Klinik (2025 vs 2026)</h3>
+                <span class="chart-subtitle">Dikelompokkan otomatis dari nama layanan &amp; obat</span>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Kategori</th>
+                      <th class="num">Qty 2025</th>
+                      <th class="num">Omzet 2025</th>
+                      <th class="num">Qty 2026</th>
+                      <th class="num">Omzet 2026</th>
+                      <th class="num">Growth</th>
+                    </tr>
+                  </thead>
+                  <tbody id="kKatCompareBody"></tbody>
+                </table>
+              </div>
+            </div>
           </div>
 
+          <!-- TAB 3: TRAFIK TRANSAKSI -->
           <div id="tab-trafik" class="hidden">
             <div class="card filter-card">
               <div class="filter-grid">
@@ -380,6 +622,7 @@
             <div class="card t-card"><h3>Rata-rata Transaksi per Minggu &amp; Hari</h3><div class="t-scroll"><table id="tHeat" class="t-table"></table></div></div>
           </div>
 
+          <!-- TAB 4: PENJUALAN -->
           <div id="tab-penjualan" class="hidden">
             <div class="card filter-card">
               <div class="filter-grid">
@@ -531,7 +774,7 @@
             </div>
           </div>
 
-          <!-- TAB 3: BARANG TERJUAL -->
+          <!-- TAB 5: BARANG TERJUAL -->
           <div id="tab-barang" class="hidden">
             <div class="card filter-card">
               <div class="filter-grid">
@@ -667,7 +910,7 @@
             </div>
           </div>
 
-          <!-- TAB 4: KELOLA USER (KHUSUS ADMIN) -->
+          <!-- TAB 6: KELOLA USER (KHUSUS ADMIN) -->
           <div id="tab-users" class="hidden">
             <div class="card">
               <div class="table-header">
@@ -759,5 +1002,6 @@
     <script src="app.js"></script>
     <script src="trafik.js"></script>
     <script src="klinik.js"></script>
+    <script src="yoy-klinik.js"></script>
   </body>
 </html>
