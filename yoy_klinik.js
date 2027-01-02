@@ -1,12 +1,10 @@
 /**
  * yoy-klinik.js - Ringkasan Gabungan Petshop + Klinik di Dashboard Utama (#tab-yoy)
- * Drop-in companion script: tidak perlu membongkar app.js lama.
- *
- * Cara kerja:
- * - Membaca data Petshop dari global `allData` / `dashboardData` (jika app.js menyimpannya)
- *   atau memanggil API `getDashboardData` (Code.gs v4 sudah menyertakan klinik 2025 & 2026).
- * - Mengisi KPI Gabungan, Grafik Stacked Bar (Petshop + Klinik 2025 vs 2026),
- *   dan Tabel Rincian Gabungan Bulanan (Jan - Des).
+ * Drop-in companion script: otomatis menyadap hasil `callApi('getDashboardData', [token])`
+ * dari api.js / app.js sehingga:
+ * - Tidak perlu double-fetch ke Google Apps Script
+ * - Otomatis menangkap token sesi apapun nama key localStorage di app.js
+ * - Sekaligus mengisi `window.klinikData` agar tab Klinik langsung kebuka instan!
  */
 
 (function () {
@@ -41,17 +39,88 @@
   }
 
   function getSessionToken() {
+    if (window.__LSG_TOKEN__) return window.__LSG_TOKEN__;
     try {
       if (typeof sessionToken !== 'undefined' && sessionToken) return sessionToken;
-      return localStorage.getItem('lsg_token') || localStorage.getItem('token') || localStorage.getItem('sessionToken') || '';
-    } catch (e) {
-      return '';
-    }
+      const commonKeys = ['lsg_token', 'token', 'sessionToken', 'auth_token', 'petshop_token'];
+      for (const k of commonKeys) {
+        const v = localStorage.getItem(k) || sessionStorage.getItem(k);
+        if (v && v.length >= 20) return v;
+      }
+      // Fallback: pindai semua key localStorage / sessionStorage untuk mencari token
+      for (const store of [localStorage, sessionStorage]) {
+        for (let i = 0; i < store.length; i++) {
+          const k = store.key(i);
+          const v = store.getItem(k) || '';
+          if (/^[a-f0-9]{32,64}$/i.test(v.trim())) return v.trim();
+          if (v.startsWith('{') && v.includes('token')) {
+            try {
+              const obj = JSON.parse(v);
+              if (obj && typeof obj.token === 'string' && obj.token.length >= 20) return obj.token;
+            } catch (_) {}
+          }
+        }
+      }
+    } catch (e) {}
+    return '';
   }
 
-  async function callBackend(fn, args) {
-    if (typeof callApi === 'function') return await callApi(fn, ...(args || []));
-    if (typeof gasCall === 'function') return await gasCall(fn, args || []);
+  function applyDashboardPayload(resp) {
+    if (!resp || !resp.data) return;
+    ykRawData = {
+      '2025': {
+        penjualan: (resp.data['2025'] && resp.data['2025'].penjualan) || [],
+        klinik: (resp.data['2025'] && resp.data['2025'].klinik) || []
+      },
+      '2026': {
+        penjualan: (resp.data['2026'] && resp.data['2026'].penjualan) || [],
+        klinik: (resp.data['2026'] && resp.data['2026'].klinik) || []
+      }
+    };
+    // Sekaligus isi cache klinikData biar tab Klinik langsung kebuka instan!
+    if (ykRawData['2025'].klinik.length || ykRawData['2026'].klinik.length) {
+      window.klinikData = {
+        '2025': ykRawData['2025'].klinik,
+        '2026': ykRawData['2026'].klinik
+      };
+    }
+    renderGabungan();
+  }
+
+  // Intercept callApi dari api.js (args HARUS berupa array)
+  function installApiInterceptor() {
+    if (typeof window.callApi !== 'function' || window.__LSG_API_WRAPPED__) return;
+    const origCallApi = window.callApi;
+    window.__LSG_API_WRAPPED__ = true;
+    window.callApi = async function (fn, args) {
+      if (Array.isArray(args) && typeof args[0] === 'string' && args[0].length >= 20 &&
+          ['getDashboardData', 'getKlinikData', 'checkSession', 'getUsers'].includes(fn)) {
+        window.__LSG_TOKEN__ = args[0];
+      }
+      const result = await origCallApi(fn, Array.isArray(args) ? args : (args !== undefined ? [args] : []));
+      if (fn === 'login' && result && result.ok && result.token) {
+        window.__LSG_TOKEN__ = result.token;
+      }
+      if (fn === 'getDashboardData' && result && result.data) {
+        applyDashboardPayload(result);
+      }
+      if (fn === 'getKlinikData' && result) {
+        window.klinikData = result;
+        if (ykRawData) {
+          if (Array.isArray(result['2025'])) ykRawData['2025'].klinik = result['2025'];
+          if (Array.isArray(result['2026'])) ykRawData['2026'].klinik = result['2026'];
+          renderGabungan();
+        }
+      }
+      return result;
+    };
+  }
+
+  async function callBackend(fn, argsArray) {
+    const args = Array.isArray(argsArray) ? argsArray : (argsArray !== undefined ? [argsArray] : []);
+    if (typeof window.callApi === 'function') {
+      return await window.callApi(fn, args);
+    }
     const apiUrl =
       (window.APP_CONFIG && (window.APP_CONFIG.API_URL || window.APP_CONFIG.GAS_URL)) ||
       window.API_URL ||
@@ -61,7 +130,7 @@
     const res = await fetch(apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ fn, args: args || [] })
+      body: JSON.stringify({ fn, args })
     });
     const json = await res.json();
     if (!json.ok) throw new Error(json.error || 'Gagal memanggil API.');
@@ -120,9 +189,12 @@
     const trxK25 = sumIdx(m25.kTrx);
     const trxK26 = sumIdx(m26.kTrx);
 
+    const hasKlinik = (d25.klinik && d25.klinik.length > 0) || (d26.klinik && d26.klinik.length > 0);
     const labelText = bulanFilter
       ? `Periode: ${BULAN_SHORT[parseInt(bulanFilter, 10) - 1]} (Petshop + Klinik)`
-      : 'Periode: Jan – Des (Petshop + Klinik)';
+      : (hasKlinik
+          ? 'Periode: Jan – Des (Petshop + Klinik)'
+          : 'Data Klinik belum masuk dari GAS — pastikan Code.gs v4 sudah di-deploy (New version)');
     const statusEl = document.getElementById('ykStatusInfo');
     if (statusEl) statusEl.textContent = labelText;
 
@@ -275,28 +347,23 @@
     try {
       const resp = await callBackend('getDashboardData', [token]);
       if (resp && resp.data) {
-        ykRawData = {
-          '2025': {
-            penjualan: (resp.data['2025'] && resp.data['2025'].penjualan) || [],
-            klinik: (resp.data['2025'] && resp.data['2025'].klinik) || []
-          },
-          '2026': {
-            penjualan: (resp.data['2026'] && resp.data['2026'].penjualan) || [],
-            klinik: (resp.data['2026'] && resp.data['2026'].klinik) || []
+        applyDashboardPayload(resp);
+      }
+      // Jika GAS belum v4 (klinik kosong), coba fallback panggil getKlinikData langsung
+      if (ykRawData && !ykRawData['2025'].klinik.length && !ykRawData['2026'].klinik.length) {
+        try {
+          const kd = await callBackend('getKlinikData', [token]);
+          if (kd) {
+            window.klinikData = kd;
+            ykRawData['2025'].klinik = kd['2025'] || [];
+            ykRawData['2026'].klinik = kd['2026'] || [];
+            renderGabungan();
           }
-        };
-        // Sekaligus isi cache klinikData biar tab Klinik langsung kebuka instan tanpa fetch ulang!
-        if (!window.klinikData && (ykRawData['2025'].klinik.length || ykRawData['2026'].klinik.length)) {
-          window.klinikData = {
-            '2025': ykRawData['2025'].klinik,
-            '2026': ykRawData['2026'].klinik
-          };
-        }
-        renderGabungan();
+        } catch (_) {}
       }
     } catch (e) {
       const el = document.getElementById('ykStatusInfo');
-      if (el) el.textContent = 'Menunggu sesi login / deploy Code.gs v4...';
+      if (el) el.textContent = 'Gagal memuat data gabungan: ' + (e.message || e);
     } finally {
       ykLoading = false;
     }
@@ -320,16 +387,20 @@
     if (e.target && e.target.id === 'yBulan') renderGabungan();
   });
 
+  // Pasang interceptor segera sebelum / sesudah DOM siap
+  installApiInterceptor();
+  document.addEventListener('DOMContentLoaded', () => {
+    installApiInterceptor();
+    setTimeout(initYkData, 1000);
+  });
+
   // Poll ringan sampai user selesai login dan tab-yoy tampil
   const observer = new MutationObserver(() => {
+    installApiInterceptor();
     const tab = document.getElementById('tab-yoy');
     if (tab && !tab.classList.contains('hidden') && !ykRawData && !ykLoading) {
       initYkData();
     }
   });
   observer.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['class'] });
-
-  document.addEventListener('DOMContentLoaded', () => {
-    setTimeout(initYkData, 1200);
-  });
 })();
